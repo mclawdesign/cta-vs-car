@@ -1,7 +1,7 @@
 """
 Build precomputed card data for the CTA vs car simulator.
 
-Input  : data-raw/stations.geojson, data-raw/cta_crimes_2023_2025.geojson
+Input  : data-raw/stations.geojson, data-raw/cta_crimes_36mo.geojson
          (optional) CTA "L" Station Entries Daily Totals CSV  -> data portal id 5neh-572f
 Output : data/stations.json  (one record per L station, keyed by MAP_ID)
          data/areas.json     (one record per community area 1-77)
@@ -23,12 +23,18 @@ LINES = {"RED": "Red", "BLUE": "Blue", "G": "Green", "BRN": "Brown", "P": "Purpl
 # ONE time window for every dataset (crimes, crashes, ridership) so the rates line up.
 # To include 2026, set END to the last date ALL sources cover (e.g. ridership currently ends 2026-09-30)
 # and re-export crimes/crashes for the same span.
-START, END = date(2023, 1, 1), date(2025, 12, 31)
-YEARS = tuple(range(START.year, END.year + 1))
-SPAN_YEARS = ((END - START).days + 1) / 365.25          # e.g. 3.0, or 3.75 for 2023-01-01..2026-09-30
+# Roger (2026-12-07): latest 36 months, Dec 2023 - Nov 2026.
+START, END = date(2023, 12, 1), date(2026, 11, 30)
+SPAN_YEARS = 3                                          # 36 months -> divide by 3 for annual rates
+# three 12-month periods for the "by year" mini-chart: Dec 2023-Nov 2024, Dec 2024-Nov 2025, Dec 2025-Nov 2026
+PERIODS = [(date(START.year + i, 12, 1), date(START.year + i + 1, 11, 30)) for i in range(3)]
+period_label = lambda a, b: f"{a:%b %y}–{b:%b %y}"
 
-def in_window(s):  # s like "12/31/2025 11:20:00 PM" or "12/31/2025"
-    return START <= datetime.strptime(s[:10], "%m/%d/%Y").date() <= END
+def to_date(s):
+    return datetime.strptime(s[:10], "%m/%d/%Y").date()
+
+def in_window(s, end=None):  # s like "12/31/2025 11:20:00 PM" or "12/31/2025"
+    return START <= to_date(s) <= (end or END)
 
 def dist_m(a, b):
     lat = math.radians((a[1] + b[1]) / 2)
@@ -58,7 +64,7 @@ def summarize(incs):
     hours = [datetime.strptime(i["date"], "%m/%d/%Y %I:%M:%S %p").hour for i in incs]
     return {
         "incidents": n,
-        "per_year": {str(y): sum(1 for i in incs if i["year"] == y) for y in YEARS},
+        "per_year": {period_label(a, b): sum(1 for i in incs if a <= to_date(i["date"]) <= b) for a, b in PERIODS},
         "top_types": [{"type": t, "n": c} for t, c in types.most_common(5)],
         "person_share": round(sum(c for t, c in types.items() if t in PERSON) / n, 3) if n else None,
         "night_share": round(sum(1 for h in hours if h in NIGHT) / n, 3) if n else None,
@@ -71,18 +77,22 @@ def pct_rank(values, v):
     return None if v is None else round(sum(1 for x in vals if x < v) / (len(vals) - 1), 3)
 
 def load_ridership(path):
-    rides = collections.Counter()
+    # returns (entries per station inside the window, last date the CSV covers)
+    rides, last = collections.Counter(), START
     with open(path, newline="") as f:
         for r in csv.DictReader(f):
+            last = max(last, to_date(r["date"]))
             if in_window(r["date"]):
                 rides[int(r["station_id"])] += int(float(r["rides"].replace(",", "")))
-    return rides
+    return rides, last
 
 def main():
     st = json.load(open("data-raw/stations.geojson"))["features"]
-    cr = [f for f in json.load(open("data-raw/cta_crimes_2023_2025.geojson"))["features"]
+    cr = [f for f in json.load(open("data-raw/cta_crimes_36mo.geojson"))["features"]
           if f["geometry"] and f["geometry"]["coordinates"] and in_window(f["properties"]["date"])]
-    rides = load_ridership(sys.argv[1]) if len(sys.argv) > 1 else None
+    rides, ride_end = load_ridership(sys.argv[1]) if len(sys.argv) > 1 else (None, END)
+    # the per-entry rate must use the same days on both sides: if ridership stops early, so do the crimes we divide
+    rate_end = min(END, ride_end)
     polys = []
     for f in json.load(open("data-raw/community_areas.geojson"))["features"]:
         g = f["geometry"]
@@ -117,8 +127,10 @@ def main():
         }
         if rides is not None:
             e = rides.get(sid, 0)
+            n = sum(1 for i in incs if in_window(i["date"], rate_end))
             rec["safety"]["entries"] = e
-            rec["safety"]["per_100k_entries"] = round(len(incs) / e * 1e5, 2) if e else None
+            rec["safety"]["rate_incidents"] = n
+            rec["safety"]["per_100k_entries"] = round(n / e * 1e5, 2) if e else None
         stations[sid] = rec
 
     key = "per_100k_entries" if rides is not None else "incidents"
@@ -146,7 +158,7 @@ def main():
     # severe traffic crashes (fatal or incapacitating injury), already tagged with area_num by the data thread
     crashes = collections.defaultdict(list)
     try:
-        for f in json.load(open("data-raw/severe_crashes_2023_2025.geojson"))["features"]:
+        for f in json.load(open("data-raw/severe_crashes_36mo.geojson"))["features"]:
             if f["properties"].get("area_num") and in_window(f["properties"]["date"]):
                 crashes[int(f["properties"]["area_num"])].append(f["properties"])
     except FileNotFoundError:
@@ -196,9 +208,11 @@ def main():
 
     meta = {
         "window": f"{START}..{END}",
-        "window_label": f"{START.year}–{END.year}" + ("" if END.month == 12 and END.day == 31 else f" (to {END:%b %-d})"),
-        "span_years": round(SPAN_YEARS, 2),
+        "window_label": f"{START:%b %Y}–{END:%b %Y}",
+        "rate_window_label": f"{START:%b %Y}–{rate_end:%b %Y}",
+        "span_years": SPAN_YEARS,
         "source": "Chicago Police Dept. Crimes 2001-Present (ijzp-q8t2), CTA location descriptions only",
+        "station_rate_note": "" if rate_end == END else f"Ridership data ends {rate_end:%b %-d, %Y}, so the per-entry rate uses incidents and entries from {START:%b %Y} to {rate_end:%b %Y} only.",
         "station_method": f"CTA PLATFORM/STATION incidents snapped to nearest L station within {SNAP_M} m; "
                           f"train/bus incidents excluded because the coordinate is where it was reported, not where it happened.",
         "area_method": "All CTA incidents grouped by the Community Area field in the police record. Bus rate = CTA BUS + CTA BUS STOP incidents per year per 1,000 transit commuters living in the area (CMAP community data snapshot); areas with <10 bus incidents are not ranked.",

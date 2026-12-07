@@ -130,10 +130,11 @@ function stationPart(s) {
   // per_100k_entries -> "1 incident for every N entries", easier to picture than a rate
   const oneIn = d3.format(",.2r")(1e5 / f.per_100k_entries);
   return `${head}<p class="big tnum">${f.per_100k_entries} <small>reported incidents per 100,000 entries (city median ${meta.city_station_median})</small></p>
-    <p>About <b>1 reported incident for every ${oneIn} entries</b>: ${fmt(f.incidents)} incidents over ${fmt(f.entries)} entries, ${meta.window_label}.
+    <p>About <b>1 reported incident for every ${oneIn} entries</b>: ${fmt(f.rate_incidents)} incidents over ${fmt(f.entries)} entries, ${meta.rate_window_label}.
       Per rider, higher than ${pct(f.city_percentile)} of the ${meta.ranked_stations} ranked stations.
       <b>${pct(f.person_share)}</b> were against a person (coral bars); <b>${pct(f.night_share)}</b> happened between 8 pm and 6 am.</p>
-    ${bars(f.top_types)}`;
+    ${bars(f.top_types)}
+    ${meta.station_rate_note ? `<p class="small muted">${esc(meta.station_rate_note)}</p>` : ""}`;
 }
 
 // The bus half of the safety card, for a community area

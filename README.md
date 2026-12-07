@@ -6,7 +6,7 @@ No build step: the site is the files in this folder.
 ## Run it
 ```bash
 python3 -m http.server 8000     # then open http://localhost:8000
-python3 pipeline/build_cards.py data-raw/cta_L_entries_daily_2023_2026.csv   # rebuild data/*.json
+python3 pipeline/build_cards.py data-raw/cta_L_entries_daily_2023_2026.csv   # rebuild data/*.json (window: Dec 2023–Nov 2026, set in START/END)
 ```
 Deploy: GitHub Pages from the `main` branch root (Settings → Pages). Pages on a private repo needs GitHub Pro, which is free with the GitHub Student Developer Pack; otherwise make the repo public when you hand it in.
 
