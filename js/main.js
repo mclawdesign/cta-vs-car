@@ -45,17 +45,20 @@ function drawMap(el, mode) {
   const path = d3.geoPath(proj);   // turns a GeoJSON polygon or line into an SVG path string
 
   const sized = ["safety", "rate", "incidents"].includes(mode);
-  const shaded = ["safety", "rate", "bus", "drive"].includes(mode);
-  const dim = ["cost", "time", "climate", "tradeoff"].includes(mode);
+  const shaded = ["safety", "rate", "bus", "drive", "cost"].includes(mode);
+  const dim = ["time", "climate", "tradeoff"].includes(mode);
   const val = mode === "incidents" ? (d) => d.safety.incidents : (d) => d.safety.per_100k_entries ?? 0;
   const r = d3.scaleSqrt().domain([0, d3.max(stations.filter((d) => d.safety.confidence !== "low"), val)]).range([1.5, W < 520 ? 11 : 16]);
   // which area number to shade: driving mode -> severe crashes per 100M miles, otherwise bus rate
   // unranked areas (too few incidents) return null and stay unfilled
-  const areaVal = mode === "drive"
+  const areaVal = mode === "cost" ? (a) => a && a.cost ? a.cost.transport_yr : null
+    : mode === "drive"
     ? (a) => a && a.driving.city_percentile != null ? a.driving.per_100m_vmt : null
     : (a) => a && a.safety.bus_city_percentile != null ? a.safety.bus_per_1k_transit_commuters_yr : null;
   // sequential colour: dark (low) to coral (high), capped at the 95th percentile so one outlier can't wash out the rest
-  const shade = d3.scaleSequential([0, d3.quantile(areas.map(areaVal).filter((v) => v != null), 0.95)],
+  // cost starts its scale at the cheapest area, since no neighbourhood spends $0
+  const lo = mode === "cost" ? d3.min(areas, areaVal) : 0;
+  const shade = d3.scaleSequential([lo, d3.quantile(areas.map(areaVal).filter((v) => v != null), 0.95)],
     d3.interpolateRgb("#1a1a1a", "#ff7f7f")).clamp(true);
 
   const svg = d3.select(el).selectAll("svg").data([0]).join("svg");
@@ -172,6 +175,25 @@ function safetyCard(s, a) {
   return parts.join(`<hr>`) + caveats();
 }
 
+// Cost card: CNT H+T modeled yearly transportation cost for a typical household in the area
+const usd = d3.format("$,.0f");
+function costCard(a) {
+  const head = `<h3>Cost${a ? " · " + esc(a.name) : ""}</h3>`;
+  if (!a) return `${head}<p class="big">Pick a station or neighborhood first</p>`;
+  if (!a.cost) return `${head}<p class="big">No cost data for this area</p>`;
+  const c = a.cost, m = meta.cost_median || {};
+  const rows = [["Owning cars", c.auto_ownership_yr, ""], ["Driving them (fuel, upkeep)", c.driving_yr, ""], ["Transit fares", c.transit_yr, "transit"]];
+  const max = d3.max(rows, (r) => r[1]) || 1;
+  const perCar = c.autos_per_hh > 0 ? (c.auto_ownership_yr + c.driving_yr) / c.autos_per_hh : null;
+  return `${head}<p class="big tnum">${usd(c.transport_yr)} <small>a year on getting around, for a typical household here (city median ${usd(m.transport_yr)})</small></p>
+    <div class="bars">${rows.map(([t, v, k]) => `<div class="bar"><span class="t">${t}</span>
+      <span class="track"><span class="fill ${k ? "other" : ""}" style="width:${(v / max * 100).toFixed(1)}%;display:block"></span></span>
+      <span class="n">${usd(v)}</span></div>`).join("")}</div>
+    <p>Households here have <b>${c.autos_per_hh}</b> cars on average${perCar ? `; each one costs about <b>${usd(perCar)} a year</b> to own and drive` : ""}.
+      Housing plus transportation takes <b>${c.ht_pct_income}%</b> of a typical income here (CNT counts 45% or less as affordable).</p>
+    <p class="small muted">${esc(meta.cost_method || "")}</p>`;
+}
+
 function pendingCard(title, what) {
   const where = selected ? selected.name : selArea ? selArea.name : "";
   return `<h3>${title}${where ? " · " + esc(where) : ""}</h3><p class="big">Data in progress</p><p class="muted">${what}</p>`;
@@ -179,7 +201,7 @@ function pendingCard(title, what) {
 
 const MAPTEXT = {
   pick: "Community areas, L lines and stations. Tap a station or a neighborhood.",
-  cost: "Cost will be shown for the neighborhood around your station.",
+  cost: "Shading: yearly transportation cost for a typical household (CNT H+T, modeled). Darker is cheaper.",
   time: "Time will compare a door-to-door trip by car and by CTA.",
   safety: "Dots: L incidents per 100,000 entries (grey: too few to rank). Shading: bus incidents per 1,000 transit commuters a year. The driving figure is in the explore map.",
   climate: "Climate will compare CO₂ per trip by car and by CTA.",
@@ -188,7 +210,7 @@ const MAPTEXT = {
 
 // render(): redraw everything that depends on the user's pick
 function render() {
-  document.getElementById("card-cost").innerHTML = pendingCard("Cost", "Housing + transportation cost for your neighborhood, and what owning a car adds per year.");
+  document.getElementById("card-cost").innerHTML = costCard(selArea);
   document.getElementById("card-time").innerHTML = pendingCard("Time", "Door-to-door minutes by car and by CTA for a typical trip from your station.");
   document.getElementById("card-safety").innerHTML = safetyCard(selected, selArea);
   document.getElementById("card-climate").innerHTML = pendingCard("Climate", "Carbon per trip by car and by CTA.");

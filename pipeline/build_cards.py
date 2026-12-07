@@ -190,8 +190,17 @@ def main():
         rec["safety"]["by_setting"] = dict(collections.Counter(
             i["location_description"].replace('"L" ', "") for i in incs).most_common())
         rec["stations"] = [r["id"] for r in stations.values() if r["community_area"] == a]
-        # placeholders the other cards will fill (same shape for every area)
-        rec["cost"] = None      # e.g. CNT H+T: housing %, transport %, annual car cost
+        # cost: CNT H+T Index 2022, modeled for the region's typical household (not observed spending)
+        num = lambda k: float(c[k]) if c.get(k) not in (None, "") else None
+        rec["cost"] = {
+            "transport_yr": num("ht_transport_cost_yr"),
+            "auto_ownership_yr": num("ht_auto_ownership_cost_yr"),
+            "driving_yr": num("ht_vmt_cost_yr"),
+            "transit_yr": num("ht_transit_cost_yr"),
+            "transport_pct_income": num("ht_transport_pct_income"),
+            "ht_pct_income": num("ht_housing_transport_pct_income"),
+            "autos_per_hh": num("ht_autos_per_hh"),
+        } if c.get("ht_transport_cost_yr") else None
         rec["time"] = None      # e.g. median commute by mode (ACS B08134/B08136)
         rec["climate"] = None   # e.g. CO2 per commuter by mode
         areas[a] = rec
@@ -206,6 +215,10 @@ def main():
         ok = r["driving"]["per_100m_vmt"] is not None and r["driving"]["severe_crashes"] >= 10
         r["driving"]["city_percentile"] = pct_rank(drv, r["driving"]["per_100m_vmt"]) if ok else None
 
+    med = lambda k: sorted(r["cost"][k] for r in areas.values() if r["cost"] and r["cost"][k] is not None)
+    cost_median = {k: (lambda v: v[len(v) // 2] if v else None)(med(k)) for k in
+                   ("transport_yr", "auto_ownership_yr", "driving_yr", "transit_yr", "transport_pct_income", "ht_pct_income")}
+
     meta = {
         "window": f"{START}..{END}",
         "window_label": f"{START:%b %Y}–{END:%b %Y}",
@@ -217,6 +230,8 @@ def main():
                           f"train/bus incidents excluded because the coordinate is where it was reported, not where it happened.",
         "area_method": "All CTA incidents grouped by the Community Area field in the police record. Bus rate = CTA BUS + CTA BUS STOP incidents per year per 1,000 transit commuters living in the area (CMAP community data snapshot); areas with <10 bus incidents are not ranked.",
         "area_bus_median": sorted(busv)[len(busv) // 2],
+        "cost_median": cost_median,
+        "cost_method": "CNT Housing + Transportation (H+T) Index 2022: modeled yearly costs for the Chicago region's typical household living in each block group, averaged over the community area by households. A model of typical costs, not what residents actually spend.",
         "area_driving_median": sorted(drv)[len(drv) // 2] if drv else None,
         "driving_method": "Severe crashes (fatal or incapacitating injury, Chicago Traffic Crashes) located in the area, per year, per 100 million vehicle-miles driven by households living there (CMAP). Areas with <10 severe crashes are not ranked.",
         "normalized": rides is not None,

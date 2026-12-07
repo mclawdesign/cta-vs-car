@@ -8,6 +8,15 @@
   "station_method": "CTA PLATFORM/STATION incidents snapped to nearest L station within 250 m; train/bus incidents excluded because the coordinate is where it was reported, not where it happened.",
   "area_method": "All CTA incidents grouped by the Community Area field in the police record. Bus rate = CTA BUS + CTA BUS STOP incidents per year per 1,000 transit commuters living in the area (CMAP community data snapshot); areas with <10 bus incidents are not ranked.",
   "area_bus_median": 6.72,
+  "cost_median": {
+    "transport_yr": 11564.0,
+    "auto_ownership_yr": 9062.0,
+    "driving_yr": 2359.0,
+    "transit_yr": 184.0,
+    "transport_pct_income": 13.6,
+    "ht_pct_income": 35.4
+  },
+  "cost_method": "CNT Housing + Transportation (H+T) Index 2022: modeled yearly costs for the Chicago region's typical household living in each block group, averaged over the community area by households. A model of typical costs, not what residents actually spend.",
   "area_driving_median": 13.42,
   "driving_method": "Severe crashes (fatal or incapacitating injury, Chicago Traffic Crashes) located in the area, per year, per 100 million vehicle-miles driven by households living there (CMAP). Areas with <10 severe crashes are not ranked.",
   "normalized": true,
