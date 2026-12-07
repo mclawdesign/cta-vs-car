@@ -51,5 +51,4 @@ raw (Data Portal / CNT / ACS)
 `areas.json` 每個 record 有 `safety`（多咗 `by_setting`）、`stations`，同埋 `cost` / `time` / `climate` 三個 `null` placeholder，等其他數據接入時保持同一個 shape。
 
 ## 未做
-- `community_area_guess` 係用 snap 咗嘅 incidents 推出嚟，冇 incident 嘅站係 `null`；應該改用底圖 community-area polygon 做 point-in-polygon。
 - Cost / time / climate 數據接入。

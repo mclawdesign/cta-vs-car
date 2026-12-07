@@ -76,7 +76,8 @@ details ul{padding-left:1.2em;margin:.6em 0}
 .fig.tall{min-height:680px}
 .method{border-top:1px solid var(--line)}
 
-svg .stn{cursor:pointer}
+svg .stn,svg .area{cursor:pointer}
+.card hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 svg text{fill:var(--ink);font:13px var(--body);paint-order:stroke;stroke:#000;stroke-width:4px;stroke-linejoin:round}
 
 @media (max-width:900px){

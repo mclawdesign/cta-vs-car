@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car or CTA?</title>
-<meta name="claude:search" content="A scrolling data story about whether to buy a car or ride Chicago's L trains. Pick your nearest station, then read cards on cost, time, safety and climate beside a sticky map of all L stations, and explore the full station map at the end. Black background, white type, CTA line colours.">
+<meta name="claude:search" content="A scrolling data story about whether to buy a car or ride Chicago transit. Pick your L station or neighborhood, then read cards on cost, time, safety and climate beside a sticky map of community areas, L lines and stations, and explore the full map at the end. Black background, white type, CTA line colours.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -24,9 +24,9 @@
   <div class="sticky"><div class="fig" id="storymap"></div><p class="maplabel" id="maplabel"></p></div>
   <div class="steps">
     <div class="step" data-step="pick">
-      <h2>Start with your station</h2>
-      <p>Type a station name or tap a dot on the map.</p>
-      <label for="pick" class="small muted">Nearest L station</label>
+      <h2>Start with where you live</h2>
+      <p>Type a station or neighborhood, or tap the map. Ride the bus? Pick your neighborhood.</p>
+      <label for="pick" class="small muted">L station or neighborhood</label>
       <input id="pick" list="stationlist" autocomplete="off" placeholder="e.g. Logan Square">
       <datalist id="stationlist"></datalist>
       <p class="small muted" id="pickmsg"></p>
@@ -45,11 +45,11 @@
 
 <section id="explore" class="band explore"><div class="wrap">
   <h2>Explore the map</h2>
-  <p class="muted">Every L station, sized by the measure you choose. Switch between per-rider and total to see how busy stations look more dangerous than they are. Grey stations had fewer than 10 incidents in three years and are not ranked. Tap one to open its card.</p>
+  <p class="muted">Every L station and neighborhood. Switch between per-rider and total to see how busy stations look more dangerous than they are. Grey stations had fewer than 10 incidents in three years and are not ranked. Tap a station or neighborhood to open its card.</p>
   <div class="toggle" role="radiogroup" aria-label="Size stations by">
-    <button type="button" data-m="rate" aria-pressed="true">Per 100,000 entries</button>
+    <button type="button" data-m="rate" aria-pressed="true">L per 100,000 entries</button>
     <button type="button" data-m="incidents" aria-pressed="false">Total incidents</button>
-    <button type="button" data-m="person" aria-pressed="false">Share against a person</button>
+    <button type="button" data-m="bus" aria-pressed="false">Bus, by neighborhood</button>
   </div>
   <div class="exgrid">
     <div class="fig tall" id="exmap"></div>

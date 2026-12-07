@@ -17,7 +17,7 @@ Deploy: GitHub Pages from the `main` branch root (Settings → Pages). Pages on 
 | `css/style.css` | Look, same black scroll as the CSI site. |
 | `js/main.js` | Map drawing, cards, Scrollama steps, explore toggle. |
 | `js/vendor/` | d3 7.9.0 and scrollama 3.2.0, served locally so the site works offline. |
-| `data/` | Precomputed JSON the site loads: `stations.json` (key MAP_ID), `areas.json` (key 1–77), `meta.json`. |
+| `data/` | Precomputed JSON the site loads: `stations.json` (key MAP_ID), `areas.json` (key 1–77), `meta.json`, plus the simplified base map `areas_geo.json` and `lines_geo.json` (from `pipeline/simplify_basemap.sh`). |
 | `data-raw/` | Source files under 100 MB. The full CPD crimes CSV (262 MB) is **not** stored here. |
 | `pipeline/` | Scripts that turn raw data into card data. `pipeline/README.md` has the method. |
 
@@ -25,5 +25,4 @@ Deploy: GitHub Pages from the `main` branch root (Settings → Pages). Pages on 
 Drop new raw files in `data-raw/`, extend a script in `pipeline/`, and write the output into the existing `cost` / `time` / `climate` slots of `areas.json` so every card keeps the same shape. Then replace the matching `pendingCard(...)` call in `js/main.js`.
 
 ## To do
-- Add `community_areas.geojson` and L line geometry from the base map to `data/` and draw them under the station dots.
 - Cost (CNT H+T), time, climate datasets; trade-off summary step.

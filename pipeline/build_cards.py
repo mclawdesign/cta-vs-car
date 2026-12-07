@@ -28,6 +28,22 @@ def dist_m(a, b):
     dy = (a[1] - b[1]) * 110540
     return math.hypot(dx, dy)
 
+def in_ring(pt, ring):
+    # ray casting: count how many polygon edges a horizontal ray from pt crosses
+    x, y, inside = pt[0], pt[1], False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+def area_of(pt, polys):
+    # polys: list of (area_id, [polygon, ...]) where polygon = [outer ring, holes...]
+    for aid, parts in polys:
+        for poly in parts:
+            if in_ring(pt, poly[0]) and not any(in_ring(pt, h) for h in poly[1:]):
+                return aid
+    return None
+
 def summarize(incs):
     n = len(incs)
     types = collections.Counter(i["primary_type"] for i in incs)
@@ -61,6 +77,11 @@ def main():
     cr = [f for f in json.load(open("data-raw/cta_crimes_2023_2025.geojson"))["features"]
           if f["geometry"] and f["geometry"]["coordinates"]]
     rides = load_ridership(sys.argv[1]) if len(sys.argv) > 1 else None
+    polys = []
+    for f in json.load(open("data-raw/community_areas.geojson"))["features"]:
+        g = f["geometry"]
+        polys.append((int(f["properties"]["area_numbe"]),
+                      [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]))
 
     # 1. stations: snap only location-reliable incidents
     by_station = collections.defaultdict(list)
@@ -79,15 +100,13 @@ def main():
     stations = {}
     for s in st:
         p = s["properties"]; sid = p["MAP_ID"]; incs = by_station[sid]
-        areas = collections.Counter(i["community_area"] for i in incs if i["community_area"])
         rec = {
             "id": sid,
             "name": p["STATION_NAME"],
             "lines": [v for k, v in LINES.items() if p.get(k) == "true"],
             "ada": p["ADA"] == "true",
             "lonlat": s["geometry"]["coordinates"],
-            # TODO replace with point-in-polygon against the base map's community-area layer
-            "community_area_guess": areas.most_common(1)[0][0] if areas else None,
+            "community_area": area_of(s["geometry"]["coordinates"], polys),
             "safety": summarize(incs),
         }
         if rides is not None:
@@ -133,7 +152,7 @@ def main():
         rec["safety"]["bus_per_1k_transit_commuters_yr"] = round(bus / len(YEARS) / tc * 1000, 2) if tc else None
         rec["safety"]["by_setting"] = dict(collections.Counter(
             i["location_description"].replace('"L" ', "") for i in incs).most_common())
-        rec["stations"] = [r["id"] for r in stations.values() if r["community_area_guess"] == a]
+        rec["stations"] = [r["id"] for r in stations.values() if r["community_area"] == a]
         # placeholders the other cards will fill (same shape for every area)
         rec["cost"] = None      # e.g. CNT H+T: housing %, transport %, annual car cost
         rec["time"] = None      # e.g. median commute by mode (ACS B08134/B08136)
