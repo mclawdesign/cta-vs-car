@@ -3,9 +3,9 @@ Build precomputed card data for the CTA vs car simulator.
 
 Input  : data-raw/stations.geojson, data-raw/cta_crimes_2023_2025.geojson
          (optional) CTA "L" Station Entries Daily Totals CSV  -> data portal id 5neh-572f
-Output : src/data/stations.json  (one record per L station, keyed by MAP_ID)
-         src/data/areas.json     (one record per community area 1-77)
-         src/data/meta.json      (citywide baselines, method notes, data sources)
+Output : data/stations.json  (one record per L station, keyed by MAP_ID)
+         data/areas.json     (one record per community area 1-77)
+         data/meta.json      (citywide baselines, method notes, data sources)
 
 Run from the project root:
   python3 pipeline/build_cards.py [path/to/ridership.csv]
@@ -42,8 +42,9 @@ def summarize(incs):
     }
 
 def pct_rank(values, v):
-    vals = sorted(x for x in values if x is not None)
-    return None if v is None else round(sum(1 for x in vals if x <= v) / len(vals), 3)
+    # share of the OTHER stations with a strictly lower value (0 = lowest, 1 = highest)
+    vals = [x for x in values if x is not None]
+    return None if v is None else round(sum(1 for x in vals if x < v) / (len(vals) - 1), 3)
 
 def load_ridership(path):
     rides = collections.Counter()
@@ -135,9 +136,9 @@ def main():
             "Stations with confidence 'low' (<10 incidents in 3 years) should not be ranked.",
         ],
     }
-    json.dump(list(stations.values()), open("src/data/stations.json", "w"), separators=(",", ":"))
-    json.dump(list(areas.values()), open("src/data/areas.json", "w"), separators=(",", ":"))
-    json.dump(meta, open("src/data/meta.json", "w"), indent=2)
+    json.dump(list(stations.values()), open("data/stations.json", "w"), separators=(",", ":"))
+    json.dump(list(areas.values()), open("data/areas.json", "w"), separators=(",", ":"))
+    json.dump(meta, open("data/meta.json", "w"), indent=2)
     print(f"stations {len(stations)}, snapped {sum(len(v) for v in by_station.values())}, "
           f"unsnapped {unsnapped}, normalized={rides is not None}")
 

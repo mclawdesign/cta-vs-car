@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car or CTA?</title>
+<meta name="claude:search" content="A scrolling data story about whether to buy a car or ride Chicago's L trains. Pick your nearest station, then read cards on cost, time, safety and climate beside a sticky map of all L stations, and explore the full station map at the end. Black background, white type, CTA line colours.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <span class="brand">Car or CTA?</span>
+  <nav><a href="#story">The story</a><a href="#explore">Explore the map</a><a href="#method">Method</a></nav>
+</div></header>
+
+<section class="hero band"><div class="wrap">
+  <h1>Should you buy a car, or ride the L?</h1>
+  <p class="lead">Most advice about this choice is about someone else's commute. Pick your own station, and every number below is about the place you actually live.</p>
+</div></section>
+
+<section id="story" class="story">
+  <div class="sticky"><div class="fig" id="storymap"></div><p class="maplabel" id="maplabel"></p></div>
+  <div class="steps">
+    <div class="step" data-step="pick">
+      <h2>Start with your station</h2>
+      <p>Type a station name or tap a dot on the map.</p>
+      <label for="pick" class="small muted">Nearest L station</label>
+      <input id="pick" list="stationlist" autocomplete="off" placeholder="e.g. Logan Square">
+      <datalist id="stationlist"></datalist>
+      <p class="small muted" id="pickmsg"></p>
+    </div>
+    <div class="step" data-step="cost"><div class="card" id="card-cost"></div></div>
+    <div class="step" data-step="time"><div class="card" id="card-time"></div></div>
+    <div class="step" data-step="safety"><div class="card" id="card-safety"></div></div>
+    <div class="step" data-step="climate"><div class="card" id="card-climate"></div></div>
+    <div class="step" data-step="tradeoff">
+      <h2>Your trade-off</h2>
+      <p>When all four cards have data, this step will put car and CTA side by side for your station. For now only safety is built.</p>
+      <p><a href="#explore">Explore every station yourself →</a></p>
+    </div>
+  </div>
+</section>
+
+<section id="explore" class="band explore"><div class="wrap">
+  <h2>Explore the map</h2>
+  <p class="muted">Every L station, sized by the measure you choose. Grey stations had fewer than 10 incidents in three years and are not ranked. Tap one to open its card.</p>
+  <div class="toggle" role="radiogroup" aria-label="Size stations by">
+    <button type="button" data-m="incidents" aria-pressed="true">Reported incidents</button>
+    <button type="button" data-m="person" aria-pressed="false">Share against a person</button>
+  </div>
+  <div class="exgrid">
+    <div class="fig tall" id="exmap"></div>
+    <div class="card" id="excard"><p class="muted">Tap a station.</p></div>
+  </div>
+</div></section>
+
+<section id="method" class="band method"><div class="wrap col">
+  <h2>What these numbers are</h2>
+  <div id="methodtext" class="small muted"></div>
+</div></section>
+
+<script src="js/vendor/d3.min.js"></script>
+<script src="js/vendor/scrollama.min.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

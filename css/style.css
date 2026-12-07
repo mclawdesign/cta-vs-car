@@ -1,0 +1,91 @@
+/* VOICE: calm, honest, data-desk; same black scroll as the CSI site.
+   IDEA: a CTA platform sign at night: line colours on black, white type.
+   PICTURE: the L station map, sticky beside the cards, re-encoding itself per card.
+   COLOUR and TYPE: black ground, white ink, CTA line colours only on the map, coral for the chosen station. Archivo + IBM Plex Sans.
+   LAYOUT: map left / cards right above 900px; map on top, cards below on phones. */
+:root{
+  --bg:#000;--ink:#f3f3f1;--muted:#9a9a95;--faint:#5c5c58;--line:#242424;--panel:#0c0c0c;
+  --coral:#ff7f7f;--teal:#5fe3c8;
+  --display:'Archivo','Helvetica Neue',Arial,sans-serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 var(--body);-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:var(--ink);text-underline-offset:3px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 max(5vw,16px)}
+.col{max-width:720px}
+.band{padding:clamp(28px,5vw,72px) 0}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0 0 .4em;letter-spacing:-.01em}
+h1{font-size:clamp(36px,6vw,72px);line-height:1.02;font-weight:800;max-width:14ch}
+h2{font-size:clamp(26px,3.2vw,40px);line-height:1.08;font-weight:700}
+p{margin:0 0 1em}
+.lead{font-size:20px;max-width:46ch}
+.muted{color:var(--muted)}.small{font-size:14px}
+.tnum{font-variant-numeric:tabular-nums}
+
+.top{position:sticky;top:0;z-index:20;background:rgba(0,0,0,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;gap:24px;align-items:center;height:52px}
+.brand{font-family:var(--display);font-weight:700;white-space:nowrap}
+.top nav{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none}
+.top nav a{font-size:14px;color:var(--muted);text-decoration:none;white-space:nowrap}
+.top nav a:hover{color:var(--ink)}
+.hero{border-bottom:1px solid var(--line)}
+
+/* story */
+.story{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 48px;max-width:1160px;margin:0 auto;padding:0 max(5vw,16px)}
+.sticky{position:sticky;top:52px;height:calc(100vh - 52px);display:flex;flex-direction:column;justify-content:center}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#storymap{flex:1;max-height:760px}
+.maplabel{font-size:13px;color:var(--muted);min-height:2.6em;margin:8px 0 0}
+.steps{padding:30vh 0 40vh}
+.step{min-height:80vh;display:flex;flex-direction:column;justify-content:center;opacity:.35;transition:opacity .3s}
+.step.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.step{transition:none}}
+input#pick{width:100%;max-width:420px;height:48px;padding:0 14px;font-size:16px;background:var(--panel);border:1px solid var(--faint);border-radius:6px;margin-top:6px}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 24px}
+.card h3{font-size:14px;font-weight:500;color:var(--muted);font-family:var(--body);margin:0 0 4px}
+.card .big{font-family:var(--display);font-size:clamp(28px,4vw,40px);font-weight:700;line-height:1.1;margin:0 0 .3em}
+.card .big small{font-size:16px;font-weight:500;color:var(--muted)}
+.card.pending .big{color:var(--faint)}
+.bars{display:grid;gap:6px;margin:14px 0}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:13px}
+.bar .t{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .track{height:10px;background:#1a1a1a;border-radius:2px}
+.bar .fill{height:100%;background:var(--coral);border-radius:2px}
+.bar .fill.other{background:var(--faint)}
+.bar .n{text-align:right;font-variant-numeric:tabular-nums}
+.yrs{display:flex;gap:18px;font-size:13px;color:var(--muted);margin-bottom:10px}
+.yrs b{color:var(--ink);font-weight:600}
+details{margin-top:12px;font-size:14px;color:var(--muted)}
+summary{cursor:pointer;color:var(--ink)}
+details ul{padding-left:1.2em;margin:.6em 0}
+
+/* explore */
+.explore{border-top:1px solid var(--line)}
+.toggle{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.toggle button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--faint);background:transparent;cursor:pointer}
+.toggle button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.exgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:32px;align-items:start}
+.fig.tall{min-height:680px}
+.method{border-top:1px solid var(--line)}
+
+svg .stn{cursor:pointer}
+svg text{fill:var(--ink);font:13px var(--body);paint-order:stroke;stroke:#000;stroke-width:4px;stroke-linejoin:round}
+
+@media (max-width:900px){
+  .story{grid-template-columns:minmax(0,1fr)}
+  .sticky{top:52px;height:46vh;background:var(--bg);z-index:5;padding-top:8px}
+  #storymap{min-height:0}
+  .steps{padding:10vh 0 30vh}
+  .step{min-height:70vh}
+  .exgrid{grid-template-columns:minmax(0,1fr)}
+  .fig.tall{min-height:520px}
+}
+@media (max-width:600px){.bar{grid-template-columns:minmax(0,8em) minmax(0,1fr) 2.6em}.card{padding:18px}}
