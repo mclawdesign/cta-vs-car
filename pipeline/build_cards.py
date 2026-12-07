@@ -1,0 +1,145 @@
+"""
+Build precomputed card data for the CTA vs car simulator.
+
+Input  : data-raw/stations.geojson, data-raw/cta_crimes_2023_2025.geojson
+         (optional) CTA "L" Station Entries Daily Totals CSV  -> data portal id 5neh-572f
+Output : src/data/stations.json  (one record per L station, keyed by MAP_ID)
+         src/data/areas.json     (one record per community area 1-77)
+         src/data/meta.json      (citywide baselines, method notes, data sources)
+
+Run from the project root:
+  python3 pipeline/build_cards.py [path/to/ridership.csv]
+"""
+import csv, json, math, sys, collections
+from datetime import datetime
+
+SNAP_M = 250            # platform/station incidents within this distance snap to a station
+NIGHT = set(range(20, 24)) | set(range(0, 6))
+PERSON = {"BATTERY", "ASSAULT", "ROBBERY", "CRIMINAL SEXUAL ASSAULT", "SEX OFFENSE",
+          "HOMICIDE", "KIDNAPPING", "HUMAN TRAFFICKING", "INTIMIDATION", "STALKING"}
+STATION_LOCS = {"CTA PLATFORM", "CTA STATION", 'CTA "L" PLATFORM', "CTA SUBWAY STATION"}
+LINES = {"RED": "Red", "BLUE": "Blue", "G": "Green", "BRN": "Brown", "P": "Purple",
+         "Y": "Yellow", "Pnk": "Pink", "O": "Orange"}
+YEARS = (2023, 2024, 2025)
+
+def dist_m(a, b):
+    lat = math.radians((a[1] + b[1]) / 2)
+    dx = (a[0] - b[0]) * 111320 * math.cos(lat)
+    dy = (a[1] - b[1]) * 110540
+    return math.hypot(dx, dy)
+
+def summarize(incs):
+    n = len(incs)
+    types = collections.Counter(i["primary_type"] for i in incs)
+    hours = [datetime.strptime(i["date"], "%m/%d/%Y %I:%M:%S %p").hour for i in incs]
+    return {
+        "incidents": n,
+        "per_year": {str(y): sum(1 for i in incs if i["year"] == y) for y in YEARS},
+        "top_types": [{"type": t, "n": c} for t, c in types.most_common(5)],
+        "person_share": round(sum(c for t, c in types.items() if t in PERSON) / n, 3) if n else None,
+        "night_share": round(sum(1 for h in hours if h in NIGHT) / n, 3) if n else None,
+        "confidence": "low" if n < 10 else "medium" if n < 30 else "ok",
+    }
+
+def pct_rank(values, v):
+    vals = sorted(x for x in values if x is not None)
+    return None if v is None else round(sum(1 for x in vals if x <= v) / len(vals), 3)
+
+def load_ridership(path):
+    rides = collections.Counter()
+    with open(path, newline="") as f:
+        for r in csv.DictReader(f):
+            d = r["date"][:10]
+            y = int(d[-4:]) if "/" in d else int(d[:4])
+            if y in YEARS:
+                rides[int(r["station_id"])] += int(float(r["rides"]))
+    return rides
+
+def main():
+    st = json.load(open("data-raw/stations.geojson"))["features"]
+    cr = [f for f in json.load(open("data-raw/cta_crimes_2023_2025.geojson"))["features"]
+          if f["geometry"] and f["geometry"]["coordinates"]]
+    rides = load_ridership(sys.argv[1]) if len(sys.argv) > 1 else None
+
+    # 1. stations: snap only location-reliable incidents
+    by_station = collections.defaultdict(list)
+    unsnapped = 0
+    for f in cr:
+        p = f["properties"]
+        if p["location_description"] not in STATION_LOCS:
+            continue
+        c = f["geometry"]["coordinates"]
+        best = min(st, key=lambda s: dist_m(c, s["geometry"]["coordinates"]))
+        if dist_m(c, best["geometry"]["coordinates"]) <= SNAP_M:
+            by_station[best["properties"]["MAP_ID"]].append(p)
+        else:
+            unsnapped += 1
+
+    stations = {}
+    for s in st:
+        p = s["properties"]; sid = p["MAP_ID"]; incs = by_station[sid]
+        areas = collections.Counter(i["community_area"] for i in incs if i["community_area"])
+        rec = {
+            "id": sid,
+            "name": p["STATION_NAME"],
+            "lines": [v for k, v in LINES.items() if p.get(k) == "true"],
+            "ada": p["ADA"] == "true",
+            "lonlat": s["geometry"]["coordinates"],
+            # TODO replace with point-in-polygon against the base map's community-area layer
+            "community_area_guess": areas.most_common(1)[0][0] if areas else None,
+            "safety": summarize(incs),
+        }
+        if rides is not None:
+            e = rides.get(sid, 0)
+            rec["safety"]["entries"] = e
+            rec["safety"]["per_100k_entries"] = round(len(incs) / e * 1e5, 2) if e else None
+        stations[sid] = rec
+
+    key = "per_100k_entries" if rides is not None else "incidents"
+    allv = [r["safety"].get(key) for r in stations.values()]
+    for r in stations.values():
+        r["safety"]["city_percentile"] = pct_rank(allv, r["safety"].get(key))
+        r["safety"]["percentile_basis"] = key
+
+    # 2. community areas: every CTA incident (bus, train, stop, platform) by reported area
+    by_area = collections.defaultdict(list)
+    for f in cr:
+        a = f["properties"]["community_area"]
+        if a:
+            by_area[int(a)].append(f["properties"])
+    areas = {}
+    for a in range(1, 78):
+        incs = by_area[a]
+        rec = {"id": a, "safety": summarize(incs)}
+        rec["safety"]["by_setting"] = dict(collections.Counter(
+            i["location_description"].replace('"L" ', "") for i in incs).most_common())
+        rec["stations"] = [r["id"] for r in stations.values() if r["community_area_guess"] == a]
+        # placeholders the other cards will fill (same shape for every area)
+        rec["cost"] = None      # e.g. CNT H+T: housing %, transport %, annual car cost
+        rec["time"] = None      # e.g. median commute by mode (ACS B08134/B08136)
+        rec["climate"] = None   # e.g. CO2 per commuter by mode
+        areas[a] = rec
+
+    meta = {
+        "window": "2023-01-01..2025-12-31",
+        "source": "Chicago Police Dept. Crimes 2001-Present (ijzp-q8t2), CTA location descriptions only",
+        "station_method": f"CTA PLATFORM/STATION incidents snapped to nearest L station within {SNAP_M} m; "
+                          f"train/bus incidents excluded because the coordinate is where it was reported, not where it happened.",
+        "area_method": "All CTA incidents grouped by the Community Area field in the police record.",
+        "normalized": rides is not None,
+        "unsnapped_station_incidents": unsnapped,
+        "city_station_median": sorted(x for x in allv if x is not None)[len(allv) // 2],
+        "caveats": [
+            "Reported incidents, not risk: reporting and policing intensity differ by station and area.",
+            "Counts without ridership make busy stations look dangerous; use per_100k_entries when available.",
+            "Stations with confidence 'low' (<10 incidents in 3 years) should not be ranked.",
+        ],
+    }
+    json.dump(list(stations.values()), open("src/data/stations.json", "w"), separators=(",", ":"))
+    json.dump(list(areas.values()), open("src/data/areas.json", "w"), separators=(",", ":"))
+    json.dump(meta, open("src/data/meta.json", "w"), indent=2)
+    print(f"stations {len(stations)}, snapped {sum(len(v) for v in by_station.values())}, "
+          f"unsnapped {unsnapped}, normalized={rides is not None}")
+
+if __name__ == "__main__":
+    main()

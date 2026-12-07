@@ -1,0 +1,14 @@
+{
+  "window": "2023-01-01..2025-12-31",
+  "source": "Chicago Police Dept. Crimes 2001-Present (ijzp-q8t2), CTA location descriptions only",
+  "station_method": "CTA PLATFORM/STATION incidents snapped to nearest L station within 250 m; train/bus incidents excluded because the coordinate is where it was reported, not where it happened.",
+  "area_method": "All CTA incidents grouped by the Community Area field in the police record.",
+  "normalized": false,
+  "unsnapped_station_incidents": 164,
+  "city_station_median": 11,
+  "caveats": [
+    "Reported incidents, not risk: reporting and policing intensity differ by station and area.",
+    "Counts without ridership make busy stations look dangerous; use per_100k_entries when available.",
+    "Stations with confidence 'low' (<10 incidents in 3 years) should not be ranked."
+  ]
+}
