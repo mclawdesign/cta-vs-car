@@ -1,10 +1,19 @@
+// main.js: everything the page does, in four parts
+//   1. load data/stations.json + data/meta.json (precomputed by pipeline/build_cards.py)
+//   2. drawMap(): draw every L station as a dot with D3 (same function for the story map and the explore map)
+//   3. safetyCard() / pendingCard(): turn ONE station record into card HTML
+//   4. Scrollama: when a .step scrolls into view, change storyMode and redraw the map for that card
+// The whole file is wrapped in { } so its variables don't leak into the page.
 {
+// CTA line colours, brightened a little so they read on black
 const LINE_COLOR = {Red:"#e0263f", Blue:"#1fb0e8", Brown:"#a8754f", Green:"#1fbf5a", Orange:"#ff6a3d", Pink:"#f08fb6", Purple:"#8e6fd6", Yellow:"#f9e300"};
+// esc(): make text from the data safe to put inside HTML (a station name can't break the page)
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pct = (x) => x == null ? "–" : Math.round(x * 100) + "%";
 const fmt = d3.format(",");
 const label = (s) => `${s.name} (${s.lines.join(", ") || "L"})`;
 
+// App state: the data, the station the user picked, and which card/layer each map is showing
 let stations = [], meta = {}, byId = new Map(), byLabel = new Map();
 let selected = null, storyMode = "pick", exMode = "incidents";
 
@@ -12,10 +21,15 @@ function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
 /* ---------- map ---------- */
+// drawMap(el, mode): el = the <div> to draw in, mode = which card is on screen
+//   "pick"            dots coloured by line
+//   "safety"/"incidents"/"person"  dots sized by a safety number (sqrt scale, so AREA ~ value)
+//   "cost"/"time"/... dots dimmed, only the chosen station stands out
 function drawMap(el, mode) {
   const W = el.clientWidth, H = el.clientHeight;
   if (!W || !H) return;
   const pad = W < 520 ? 14 : 28;
+  // Projection: turns [longitude, latitude] into [x, y] pixels, fitted so all stations fill the box
   const proj = d3.geoMercator().fitExtent([[pad, pad], [W - pad, H - pad]],
     {type: "MultiPoint", coordinates: stations.map((d) => d.lonlat)});
   const sized = mode === "safety" || mode === "incidents" || mode === "person";
@@ -23,6 +37,8 @@ function drawMap(el, mode) {
   const r = d3.scaleSqrt().domain([0, d3.max(stations, val)]).range([1.5, W < 520 ? 12 : 18]);
   const dim = ["cost", "time", "climate", "tradeoff"].includes(mode);
 
+  // D3 data join: one <circle> per station. .join() adds missing circles, updates existing ones, removes extras,
+  // so calling drawMap again (new mode, new selection, window resize) just updates the same circles.
   const svg = d3.select(el).selectAll("svg").data([0]).join("svg");
   svg.attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Map of Chicago L stations");
   const data = stations.slice().sort((a, b) => sized ? val(b) - val(a) : 0);
@@ -45,7 +61,7 @@ function drawMap(el, mode) {
   });
 }
 
-/* ---------- cards ---------- */
+/* ---------- cards: one station record -> HTML string ---------- */
 function bars(rows, total) {
   const max = d3.max(rows, (d) => d.n) || 1;
   return `<div class="bars">${rows.map((d) => `<div class="bar"><span class="t" title="${esc(d.type)}">${esc(d.type.toLowerCase())}</span>
@@ -89,6 +105,7 @@ const MAPTEXT = {
   tradeoff: ""
 };
 
+// render(): redraw everything that depends on the selected station
 function render() {
   document.getElementById("card-cost").innerHTML = pendingCard("Cost", "Housing + transportation cost for your community area, and what owning a car adds per year.");
   document.getElementById("card-time").innerHTML = pendingCard("Time", "Door-to-door minutes by car and by CTA for a typical trip from your station.");
@@ -101,6 +118,7 @@ function render() {
   if (selected) document.getElementById("excard").innerHTML = safetyCard(selected);
 }
 
+// choose(d): the user picked station d (typed it, or clicked a dot); remember it and re-render
 function choose(d) {
   selected = d;
   store("cta-station", d.id);
@@ -134,6 +152,8 @@ Promise.all([d3.json("data/stations.json"), d3.json("data/meta.json")]).then(([s
   const saved = byId.get(+recall("cta-station"));
   if (saved) choose(saved); else render();
 
+  // Scrollama watches each .step; when one crosses 55% of the screen height, onStepEnter fires
+  // and we read its data-step attribute (pick / cost / time / safety / climate / tradeoff)
   const scroller = scrollama();
   scroller.setup({step: ".step", offset: 0.55}).onStepEnter(({element}) => {
     document.querySelectorAll(".step").forEach((x) => x.classList.toggle("on", x === element));
@@ -141,6 +161,7 @@ Promise.all([d3.json("data/stations.json"), d3.json("data/meta.json")]).then(([s
     document.getElementById("maplabel").textContent = MAPTEXT[storyMode];
     drawMap(storyEl, storyMode);
   });
+  // Redraw both maps whenever their box changes size (window resize, phone rotation)
   const ro = new ResizeObserver(() => { drawMap(storyEl, storyMode); drawMap(exEl, exMode); scroller.resize(); });
   ro.observe(storyEl); ro.observe(exEl);
 }).catch((err) => {
