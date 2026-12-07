@@ -53,7 +53,7 @@ def load_ridership(path):
             d = r["date"][:10]
             y = int(d[-4:]) if "/" in d else int(d[:4])
             if y in YEARS:
-                rides[int(r["station_id"])] += int(float(r["rides"]))
+                rides[int(r["station_id"])] += int(float(r["rides"].replace(",", "")))
     return rides
 
 def main():
@@ -97,9 +97,11 @@ def main():
         stations[sid] = rec
 
     key = "per_100k_entries" if rides is not None else "incidents"
-    allv = [r["safety"].get(key) for r in stations.values()]
+    # rank only stations with enough incidents; rates from <10 incidents swing too much to compare
+    allv = [r["safety"].get(key) for r in stations.values() if r["safety"]["confidence"] != "low"]
     for r in stations.values():
-        r["safety"]["city_percentile"] = pct_rank(allv, r["safety"].get(key))
+        ranked = r["safety"]["confidence"] != "low"
+        r["safety"]["city_percentile"] = pct_rank(allv, r["safety"].get(key)) if ranked else None
         r["safety"]["percentile_basis"] = key
 
     # 2. community areas: every CTA incident (bus, train, stop, platform) by reported area
@@ -129,10 +131,11 @@ def main():
         "area_method": "All CTA incidents grouped by the Community Area field in the police record.",
         "normalized": rides is not None,
         "unsnapped_station_incidents": unsnapped,
-        "city_station_median": sorted(x for x in allv if x is not None)[len(allv) // 2],
+        "city_station_median": sorted(x for x in allv if x is not None)[len(allv) // 2],  # among ranked stations
+        "ranked_stations": len(allv),
         "caveats": [
             "Reported incidents, not risk: reporting and policing intensity differ by station and area.",
-            "Counts without ridership make busy stations look dangerous; use per_100k_entries when available.",
+            "Counts without ridership make busy stations look dangerous, so stations are compared per 100,000 entries (2023-2025 turnstile entries).",
             "Stations with confidence 'low' (<10 incidents in 3 years) should not be ranked.",
         ],
     }

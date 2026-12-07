@@ -25,7 +25,7 @@ raw (Data Portal / CNT / ACS)
 | Climate | 區／trip | CO₂ per trip，車 vs CTA | 同一 trip |
 
 ## Safety 數字點樣先唔會誤導（data feminism + misinformation 角度）
-1. **一定要 normalize**：Roosevelt、State/Lake、Clark/Lake 件數最多，因為人最多。冇 ridership 嘅話，卡片只可以講「件數」，唔可以講「危險」。要下載 CTA "L" Station Entries Daily Totals（Data Portal `5neh-572f`，CSV），然後 `python3 pipeline/build_cards.py ridership.csv`，就會多咗 `per_100k_entries` 同用 rate 計嘅 percentile。
+1. **一定要 normalize**：Roosevelt、State/Lake、Clark/Lake 件數最多，因為人最多。已經用 CTA "L" Station Entries Daily Totals（`data-raw/cta_L_entries_daily_2023_2026.csv`，只計 2023–2025）計 `per_100k_entries`；percentile 只喺 82 個夠樣本嘅站之間排。
 2. **分類型**：Grand（Red）188 件，但 63% 係 DECEPTIVE PRACTICE（多數係逃票），person-directed 只有 18%。卡片應該拆開顯示，唔好一個總數。
 3. **細樣本唔排名**：62 個站 3 年少過 10 件（`confidence: "low"`），卡片顯示「數據太少，唔做比較」。
 4. **講清楚係 reported incidents**，唔係風險；policing 密度會影響數字。
@@ -51,6 +51,5 @@ raw (Data Portal / CNT / ACS)
 `areas.json` 每個 record 有 `safety`（多咗 `by_setting`）、`stations`，同埋 `cost` / `time` / `climate` 三個 `null` placeholder，等其他數據接入時保持同一個 shape。
 
 ## 未做
-- Ridership normalize（呢個環境連唔到 data.cityofchicago.org，要 Roger 下載 CSV）。
 - `community_area_guess` 係用 snap 咗嘅 incidents 推出嚟，冇 incident 嘅站係 `null`；應該改用底圖 community-area polygon 做 point-in-polygon。
 - Cost / time / climate 數據接入。

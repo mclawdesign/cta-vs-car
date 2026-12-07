@@ -15,7 +15,7 @@ const label = (s) => `${s.name} (${s.lines.join(", ") || "L"})`;
 
 // App state: the data, the station the user picked, and which card/layer each map is showing
 let stations = [], meta = {}, byId = new Map(), byLabel = new Map();
-let selected = null, storyMode = "pick", exMode = "incidents";
+let selected = null, storyMode = "pick", exMode = "rate";
 
 function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -32,9 +32,12 @@ function drawMap(el, mode) {
   // Projection: turns [longitude, latitude] into [x, y] pixels, fitted so all stations fill the box
   const proj = d3.geoMercator().fitExtent([[pad, pad], [W - pad, H - pad]],
     {type: "MultiPoint", coordinates: stations.map((d) => d.lonlat)});
-  const sized = mode === "safety" || mode === "incidents" || mode === "person";
-  const val = mode === "person" ? (d) => d.safety.person_share || 0 : (d) => d.safety.incidents;
-  const r = d3.scaleSqrt().domain([0, d3.max(stations, val)]).range([1.5, W < 520 ? 12 : 18]);
+  const sized = ["safety", "rate", "incidents", "person"].includes(mode);
+  // which number sets dot size: share against a person, raw count, or (default) rate per 100k entries
+  const val = mode === "person" ? (d) => d.safety.person_share || 0
+            : mode === "incidents" ? (d) => d.safety.incidents
+            : (d) => d.safety.per_100k_entries ?? 0;
+  const r = d3.scaleSqrt().domain([0, d3.max(stations.filter((d) => d.safety.confidence !== "low"), val)]).range([1.5, W < 520 ? 12 : 18]);
   const dim = ["cost", "time", "climate", "tradeoff"].includes(mode);
 
   // D3 data join: one <circle> per station. .join() adds missing circles, updates existing ones, removes extras,
@@ -45,7 +48,8 @@ function drawMap(el, mode) {
   svg.selectAll("circle.stn").data(data, (d) => d.id).join("circle")
     .attr("class", "stn")
     .attr("cx", (d) => proj(d.lonlat)[0]).attr("cy", (d) => proj(d.lonlat)[1])
-    .attr("r", (d) => sized ? r(val(d)) : (d === selected ? 7 : 3.2))
+    // unranked stations (<10 incidents) stay small grey dots so a noisy rate can't look big
+    .attr("r", (d) => sized ? (d.safety.confidence === "low" ? 2.5 : r(val(d))) : (d === selected ? 7 : 3.2))
     .attr("fill", (d) => sized ? (d.safety.confidence === "low" ? "#3a3a3a" : "#ff7f7f") : (LINE_COLOR[d.lines[0]] || "#888"))
     .attr("fill-opacity", (d) => d === selected ? 1 : dim ? .25 : sized ? .55 : .9)
     .attr("stroke", (d) => d === selected ? "#fff" : sized ? "#000" : "none")
@@ -83,11 +87,14 @@ function safetyCard(s) {
       <p>That is too few to compare with other stations, so this station is not ranked.</p>${caveats()}`;
   }
   const normalized = f.percentile_basis === "per_100k_entries";
-  const big = normalized ? `${f.per_100k_entries} <small>incidents per 100,000 entries</small>`
+  // per_100k_entries -> "1 incident for every N entries", easier to picture than a rate
+  const oneIn = normalized && f.per_100k_entries ? d3.format(",.2r")(1e5 / f.per_100k_entries) : null;
+  const big = normalized ? `${f.per_100k_entries} <small>reported incidents per 100,000 entries (city median ${meta.city_station_median})</small>`
                          : `${fmt(f.incidents)} <small>reported incidents on the platform or in the station, 2023–2025</small>`;
   return `${head}<p class="big tnum">${big}</p>
+    ${normalized ? `<p>About <b>1 reported incident for every ${oneIn} entries</b>: ${fmt(f.incidents)} incidents over ${fmt(f.entries)} entries, 2023–2025.</p>` : ""}
     <div class="yrs">${yrs.map(([y, n]) => `<span>${y} <b class="tnum">${fmt(n)}</b></span>`).join("")}</div>
-    <p>More ${normalized ? "per rider" : "in total"} than ${pct(f.city_percentile)} of other L stations${normalized ? "" : ", partly because busy stations simply see more people"}.
+    <p>${normalized ? "Per rider, higher" : "Higher in total"} than ${pct(f.city_percentile)} of the ${meta.ranked_stations} ranked L stations${normalized ? "" : ", partly because busy stations simply see more people"}.
       <b>${pct(f.person_share)}</b> were against a person (coral bars); <b>${pct(f.night_share)}</b> happened between 8 pm and 6 am.</p>
     ${bars(f.top_types)}${caveats()}`;
 }
@@ -100,7 +107,7 @@ const MAPTEXT = {
   pick: "Each dot is an L station, coloured by its line.",
   cost: "Cost will be shown for the community area around your station.",
   time: "Time will compare a door-to-door trip by car and by CTA.",
-  safety: "Dot size: reported incidents at each station, 2023–2025. Grey: too few to rank.",
+  safety: "Dot size: reported incidents per 100,000 entries, 2023–2025. Grey: too few incidents to rank.",
   climate: "Climate will compare CO₂ per trip by car and by CTA.",
   tradeoff: ""
 };
