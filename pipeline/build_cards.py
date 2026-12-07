@@ -110,10 +110,27 @@ def main():
         a = f["properties"]["community_area"]
         if a:
             by_area[int(a)].append(f["properties"])
+    # CMAP community-area profile (population, transit commuters...), from the data-sources thread
+    cmap = {}
+    try:
+        with open("data-raw/cmap_areas.csv", newline="") as f:
+            cmap = {int(r["area_num"]): r for r in csv.DictReader(f)}
+    except FileNotFoundError:
+        pass
+
     areas = {}
     for a in range(1, 78):
         incs = by_area[a]
-        rec = {"id": a, "safety": summarize(incs)}
+        c = cmap.get(a, {})
+        rec = {"id": a, "name": c.get("area_name"), "safety": summarize(incs)}
+        if c:
+            rec["profile"] = {k: float(c[k]) if "." in c[k] else int(c[k]) for k in
+                              ("tot_pop", "tot_hh", "no_veh_pct", "transit_commuters", "transit_pct", "avg_vmt_per_hh")}
+        # bus risk: bus + bus-stop incidents per year per 1,000 transit commuters living in the area
+        bus = sum(1 for i in incs if i["location_description"] in ("CTA BUS", "CTA BUS STOP"))
+        tc = int(c["transit_commuters"]) if c else 0
+        rec["safety"]["bus_incidents"] = bus
+        rec["safety"]["bus_per_1k_transit_commuters_yr"] = round(bus / len(YEARS) / tc * 1000, 2) if tc else None
         rec["safety"]["by_setting"] = dict(collections.Counter(
             i["location_description"].replace('"L" ', "") for i in incs).most_common())
         rec["stations"] = [r["id"] for r in stations.values() if r["community_area_guess"] == a]
@@ -123,12 +140,18 @@ def main():
         rec["climate"] = None   # e.g. CO2 per commuter by mode
         areas[a] = rec
 
+    busv = [r["safety"]["bus_per_1k_transit_commuters_yr"] for r in areas.values() if r["safety"]["bus_incidents"] >= 10]
+    for r in areas.values():
+        ok = r["safety"]["bus_incidents"] >= 10
+        r["safety"]["bus_city_percentile"] = pct_rank(busv, r["safety"]["bus_per_1k_transit_commuters_yr"]) if ok else None
+
     meta = {
         "window": "2023-01-01..2025-12-31",
         "source": "Chicago Police Dept. Crimes 2001-Present (ijzp-q8t2), CTA location descriptions only",
         "station_method": f"CTA PLATFORM/STATION incidents snapped to nearest L station within {SNAP_M} m; "
                           f"train/bus incidents excluded because the coordinate is where it was reported, not where it happened.",
-        "area_method": "All CTA incidents grouped by the Community Area field in the police record.",
+        "area_method": "All CTA incidents grouped by the Community Area field in the police record. Bus rate = CTA BUS + CTA BUS STOP incidents per year per 1,000 transit commuters living in the area (CMAP community data snapshot); areas with <10 bus incidents are not ranked.",
+        "area_bus_median": sorted(busv)[len(busv) // 2],
         "normalized": rides is not None,
         "unsnapped_station_incidents": unsnapped,
         "city_station_median": sorted(x for x in allv if x is not None)[len(allv) // 2],  # among ranked stations
@@ -137,6 +160,8 @@ def main():
             "Reported incidents, not risk: reporting and policing intensity differ by station and area.",
             "Counts without ridership make busy stations look dangerous, so stations are compared per 100,000 entries (2023-2025 turnstile entries).",
             "Stations with confidence 'low' (<10 incidents in 3 years) should not be ranked.",
+            "Bus rates divide by transit commuters who LIVE in the area, not everyone riding buses through it; areas with few transit commuters (often places with poorer service) get inflated rates.",
+            "High-rate areas are mostly on the South and West Sides; show this with context on policing and disinvestment, not as a label on a neighborhood.",
         ],
     }
     json.dump(list(stations.values()), open("data/stations.json", "w"), separators=(",", ":"))
