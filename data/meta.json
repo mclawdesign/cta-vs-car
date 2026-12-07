@@ -1,18 +1,24 @@
 {
   "window": "2023-01-01..2025-12-31",
+  "window_label": "2023\u20132025",
+  "span_years": 3.0,
   "source": "Chicago Police Dept. Crimes 2001-Present (ijzp-q8t2), CTA location descriptions only",
   "station_method": "CTA PLATFORM/STATION incidents snapped to nearest L station within 250 m; train/bus incidents excluded because the coordinate is where it was reported, not where it happened.",
   "area_method": "All CTA incidents grouped by the Community Area field in the police record. Bus rate = CTA BUS + CTA BUS STOP incidents per year per 1,000 transit commuters living in the area (CMAP community data snapshot); areas with <10 bus incidents are not ranked.",
   "area_bus_median": 6.72,
+  "area_driving_median": 14.05,
+  "driving_method": "Severe crashes (fatal or incapacitating injury, Chicago Traffic Crashes) located in the area, per year, per 100 million vehicle-miles driven by households living there (CMAP). Areas with <10 severe crashes are not ranked.",
   "normalized": true,
   "unsnapped_station_incidents": 164,
   "city_station_median": 0.89,
   "ranked_stations": 82,
   "caveats": [
     "Reported incidents, not risk: reporting and policing intensity differ by station and area.",
-    "Counts without ridership make busy stations look dangerous, so stations are compared per 100,000 entries (2023-2025 turnstile entries).",
-    "Stations with confidence 'low' (<10 incidents in 3 years) should not be ranked.",
+    "Counts without ridership make busy stations look dangerous, so stations are compared per 100,000 entries (turnstile entries over the same window).",
+    "Stations with confidence 'low' (<10 incidents in the window) should not be ranked.",
     "Bus rates divide by transit commuters who LIVE in the area, not everyone riding buses through it; areas with few transit commuters (often places with poorer service) get inflated rates.",
+    "Driving rates divide crashes that happen in an area by miles driven by people who live there; areas people drive through (the Loop, expressway corridors) look worse than their residents' own risk.",
+    "Per-entry (L), per-commuter (bus) and per-mile (car) rates use different units, so compare each mode with the city median, not with each other.",
     "High-rate areas are mostly on the South and West Sides; show this with context on policing and disinvestment, not as a label on a neighborhood."
   ]
 }

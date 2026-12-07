@@ -32,7 +32,7 @@ function recall(k) { try { return localStorage.getItem(k); } catch (e) { return 
 //   "pick"                    areas outlined, lines and stations in line colours
 //   "safety"/"rate"           areas shaded by bus rate, stations sized by incidents per 100k entries
 //   "incidents"               stations sized by total incidents (to show how raw counts mislead)
-//   "bus"                     areas shaded by bus rate, stations small
+//   "bus" / "drive"           areas shaded by bus rate / severe-crash rate, stations small
 //   "cost"/"time"/...         everything dimmed except the chosen station and area
 function drawMap(el, mode) {
   const W = el.clientWidth, H = el.clientHeight;
@@ -45,13 +45,17 @@ function drawMap(el, mode) {
   const path = d3.geoPath(proj);   // turns a GeoJSON polygon or line into an SVG path string
 
   const sized = ["safety", "rate", "incidents"].includes(mode);
-  const shaded = ["safety", "rate", "bus"].includes(mode);
+  const shaded = ["safety", "rate", "bus", "drive"].includes(mode);
   const dim = ["cost", "time", "climate", "tradeoff"].includes(mode);
   const val = mode === "incidents" ? (d) => d.safety.incidents : (d) => d.safety.per_100k_entries ?? 0;
   const r = d3.scaleSqrt().domain([0, d3.max(stations.filter((d) => d.safety.confidence !== "low"), val)]).range([1.5, W < 520 ? 11 : 16]);
-  // sequential colour for the bus rate: dark (low) to coral (high); unranked areas stay unfilled
-  const busRate = (a) => a && a.safety.bus_city_percentile != null ? a.safety.bus_per_1k_transit_commuters_yr : null;
-  const shade = d3.scaleSequential([0, d3.quantile(areas.map(busRate).filter((v) => v != null), 0.95)],
+  // which area number to shade: driving mode -> severe crashes per 100M miles, otherwise bus rate
+  // unranked areas (too few incidents) return null and stay unfilled
+  const areaVal = mode === "drive"
+    ? (a) => a && a.driving.city_percentile != null ? a.driving.per_100m_vmt : null
+    : (a) => a && a.safety.bus_city_percentile != null ? a.safety.bus_per_1k_transit_commuters_yr : null;
+  // sequential colour: dark (low) to coral (high), capped at the 95th percentile so one outlier can't wash out the rest
+  const shade = d3.scaleSequential([0, d3.quantile(areas.map(areaVal).filter((v) => v != null), 0.95)],
     d3.interpolateRgb("#1a1a1a", "#ff7f7f")).clamp(true);
 
   const svg = d3.select(el).selectAll("svg").data([0]).join("svg");
@@ -64,7 +68,7 @@ function drawMap(el, mode) {
   // so calling drawMap again (new mode, new selection, window resize) just updates the same elements.
   gA.selectAll("path").data(areaGeo.features, (f) => f.properties.id).join("path")
     .attr("d", path)
-    .attr("fill", (f) => { const v = shaded ? busRate(areaById.get(f.properties.id)) : null; return v == null ? "#0b0b0b" : shade(v); })
+    .attr("fill", (f) => { const v = shaded ? areaVal(areaById.get(f.properties.id)) : null; return v == null ? "#0b0b0b" : shade(v); })
     .attr("stroke", (f) => selArea && f.properties.id === selArea.id ? "#fff" : "#333")
     .attr("stroke-width", (f) => selArea && f.properties.id === selArea.id ? 2 : .6)
     .attr("class", "area")
@@ -83,7 +87,7 @@ function drawMap(el, mode) {
     .attr("class", "stn")
     .attr("cx", (d) => proj(d.lonlat)[0]).attr("cy", (d) => proj(d.lonlat)[1])
     // unranked stations (<10 incidents) stay small grey dots so a noisy rate can't look big
-    .attr("r", (d) => sized ? (d.safety.confidence === "low" ? 2.2 : r(val(d))) : (d === selected ? 7 : mode === "bus" ? 1.8 : 3))
+    .attr("r", (d) => sized ? (d.safety.confidence === "low" ? 2.2 : r(val(d))) : (d === selected ? 7 : shaded ? 1.8 : 3))
     .attr("fill", (d) => sized ? (d.safety.confidence === "low" ? "#3a3a3a" : "#ffb3b3") : (LINE_COLOR[d.lines[0]] || "#888"))
     .attr("fill-opacity", (d) => d === selected ? 1 : dim ? .25 : sized ? .6 : .9)
     .attr("stroke", (d) => d === selected ? "#fff" : "#000")
@@ -120,13 +124,13 @@ function stationPart(s) {
   const f = s.safety;
   const head = `<h3>On the L · ${esc(label(s))}</h3>`;
   if (f.confidence === "low") {
-    return `${head}<p class="big tnum">${fmt(f.incidents)} <small>reported incidents on the platform or in the station, 2023–2025</small></p>
+    return `${head}<p class="big tnum">${fmt(f.incidents)} <small>reported incidents on the platform or in the station, ${meta.window_label}</small></p>
       <p>That is too few to compare with other stations, so this station is not ranked.</p>`;
   }
   // per_100k_entries -> "1 incident for every N entries", easier to picture than a rate
   const oneIn = d3.format(",.2r")(1e5 / f.per_100k_entries);
   return `${head}<p class="big tnum">${f.per_100k_entries} <small>reported incidents per 100,000 entries (city median ${meta.city_station_median})</small></p>
-    <p>About <b>1 reported incident for every ${oneIn} entries</b>: ${fmt(f.incidents)} incidents over ${fmt(f.entries)} entries, 2023–2025.
+    <p>About <b>1 reported incident for every ${oneIn} entries</b>: ${fmt(f.incidents)} incidents over ${fmt(f.entries)} entries, ${meta.window_label}.
       Per rider, higher than ${pct(f.city_percentile)} of the ${meta.ranked_stations} ranked stations.
       <b>${pct(f.person_share)}</b> were against a person (coral bars); <b>${pct(f.night_share)}</b> happened between 8 pm and 6 am.</p>
     ${bars(f.top_types)}`;
@@ -138,18 +142,30 @@ function busPart(a) {
   const head = `<h3>On the bus · ${esc(a.name)}</h3>`;
   const context = p.transit_pct != null ? `<p class="small muted">${p.transit_pct}% of commuters here ride transit, and ${p.no_veh_pct}% of households have no car.</p>` : "";
   if (f.bus_city_percentile == null) {
-    return `${head}<p class="big tnum">${fmt(f.bus_incidents)} <small>reported incidents on buses or at bus stops, 2023–2025</small></p>
+    return `${head}<p class="big tnum">${fmt(f.bus_incidents)} <small>reported incidents on buses or at bus stops, ${meta.window_label}</small></p>
       <p>Too few to compare with other neighborhoods.</p>${context}`;
   }
   return `${head}<p class="big tnum">${f.bus_per_1k_transit_commuters_yr} <small>reported bus incidents a year per 1,000 transit commuters (city median ${meta.area_bus_median})</small></p>
-    <p>${fmt(f.bus_incidents)} incidents on buses or at bus stops in 2023–2025. Higher than ${pct(f.bus_city_percentile)} of ranked neighborhoods.</p>${context}`;
+    <p>${fmt(f.bus_incidents)} incidents on buses or at bus stops in ${meta.window_label}. Higher than ${pct(f.bus_city_percentile)} of ranked neighborhoods.</p>${context}`;
+}
+
+// The car half of the safety card: severe crashes in the area per 100 million miles driven
+function drivePart(a) {
+  const f = a.driving;
+  const head = `<h3>If you drove · ${esc(a.name)}</h3>`;
+  const others = f.ped_bike_share != null ? `<p class="small muted">${pct(f.ped_bike_share)} of these crashes hit someone walking or cycling: driving moves risk onto other people too.</p>` : "";
+  if (f.city_percentile == null) {
+    return `${head}<p class="big tnum">${fmt(f.severe_crashes)} <small>crashes with a death or serious injury, ${meta.window_label}</small></p><p>Too few to compare.</p>${others}`;
+  }
+  return `${head}<p class="big tnum">${f.per_100m_vmt} <small>serious-injury or fatal crashes per 100 million miles driven (city median ${meta.area_driving_median})</small></p>
+    <p>${fmt(f.severe_crashes)} such crashes in ${meta.window_label}, ${fmt(f.deaths)} people killed. Higher than ${pct(f.city_percentile)} of neighborhoods.</p>${others}`;
 }
 
 function safetyCard(s, a) {
   if (!s && !a) return `<h3>Safety</h3><p class="big">Pick a station or neighborhood first</p>`;
   const parts = [];
   if (s) parts.push(stationPart(s));
-  if (a) parts.push(busPart(a));
+  if (a) parts.push(busPart(a), drivePart(a));
   else if (s) parts.push(`<p class="small muted">${esc(s.name)} is outside the City of Chicago, so there is no neighborhood bus figure.</p>`);
   if (!s) parts.unshift(`<p class="small muted">Pick a station too to see the L figure.</p>`);
   return parts.join(`<hr>`) + caveats();
@@ -164,7 +180,7 @@ const MAPTEXT = {
   pick: "Community areas, L lines and stations. Tap a station or a neighborhood.",
   cost: "Cost will be shown for the neighborhood around your station.",
   time: "Time will compare a door-to-door trip by car and by CTA.",
-  safety: "Dots: L incidents per 100,000 entries (grey: too few to rank). Shading: bus incidents per 1,000 transit commuters a year.",
+  safety: "Dots: L incidents per 100,000 entries (grey: too few to rank). Shading: bus incidents per 1,000 transit commuters a year. The driving figure is in the explore map.",
   climate: "Climate will compare CO₂ per trip by car and by CTA.",
   tradeoff: ""
 };
@@ -222,7 +238,7 @@ Promise.all(["stations.json", "areas.json", "meta.json", "areas_geo.json", "line
   });
 
   document.getElementById("methodtext").innerHTML =
-    `<p>${esc(m.source)}, ${esc(m.window)}.</p><p>${esc(m.station_method)}</p><p>${esc(m.area_method)}</p>` +
+    `<p>${esc(m.source)}, ${esc(m.window)}.</p><p>${esc(m.station_method)}</p><p>${esc(m.area_method)}</p><p>${esc(m.driving_method)}</p>` +
     `<ul>${m.caveats.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
   document.querySelectorAll(".toggle button").forEach((b) => b.addEventListener("click", () => {
     exMode = b.dataset.m;

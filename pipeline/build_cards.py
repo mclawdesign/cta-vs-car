@@ -11,7 +11,7 @@ Run from the project root:
   python3 pipeline/build_cards.py [path/to/ridership.csv]
 """
 import csv, json, math, sys, collections
-from datetime import datetime
+from datetime import date, datetime
 
 SNAP_M = 250            # platform/station incidents within this distance snap to a station
 NIGHT = set(range(20, 24)) | set(range(0, 6))
@@ -20,7 +20,15 @@ PERSON = {"BATTERY", "ASSAULT", "ROBBERY", "CRIMINAL SEXUAL ASSAULT", "SEX OFFEN
 STATION_LOCS = {"CTA PLATFORM", "CTA STATION", 'CTA "L" PLATFORM', "CTA SUBWAY STATION"}
 LINES = {"RED": "Red", "BLUE": "Blue", "G": "Green", "BRN": "Brown", "P": "Purple",
          "Y": "Yellow", "Pnk": "Pink", "O": "Orange"}
-YEARS = (2023, 2024, 2025)
+# ONE time window for every dataset (crimes, crashes, ridership) so the rates line up.
+# To include 2026, set END to the last date ALL sources cover (e.g. ridership currently ends 2026-09-30)
+# and re-export crimes/crashes for the same span.
+START, END = date(2023, 1, 1), date(2025, 12, 31)
+YEARS = tuple(range(START.year, END.year + 1))
+SPAN_YEARS = ((END - START).days + 1) / 365.25          # e.g. 3.0, or 3.75 for 2023-01-01..2026-09-30
+
+def in_window(s):  # s like "12/31/2025 11:20:00 PM" or "12/31/2025"
+    return START <= datetime.strptime(s[:10], "%m/%d/%Y").date() <= END
 
 def dist_m(a, b):
     lat = math.radians((a[1] + b[1]) / 2)
@@ -66,16 +74,14 @@ def load_ridership(path):
     rides = collections.Counter()
     with open(path, newline="") as f:
         for r in csv.DictReader(f):
-            d = r["date"][:10]
-            y = int(d[-4:]) if "/" in d else int(d[:4])
-            if y in YEARS:
+            if in_window(r["date"]):
                 rides[int(r["station_id"])] += int(float(r["rides"].replace(",", "")))
     return rides
 
 def main():
     st = json.load(open("data-raw/stations.geojson"))["features"]
     cr = [f for f in json.load(open("data-raw/cta_crimes_2023_2025.geojson"))["features"]
-          if f["geometry"] and f["geometry"]["coordinates"]]
+          if f["geometry"] and f["geometry"]["coordinates"] and in_window(f["properties"]["date"])]
     rides = load_ridership(sys.argv[1]) if len(sys.argv) > 1 else None
     polys = []
     for f in json.load(open("data-raw/community_areas.geojson"))["features"]:
@@ -137,6 +143,15 @@ def main():
     except FileNotFoundError:
         pass
 
+    # severe traffic crashes (fatal or incapacitating injury), already tagged with area_num by the data thread
+    crashes = collections.defaultdict(list)
+    try:
+        for f in json.load(open("data-raw/severe_crashes_2023_2025.geojson"))["features"]:
+            if f["properties"].get("area_num") and in_window(f["properties"]["date"]):
+                crashes[int(f["properties"]["area_num"])].append(f["properties"])
+    except FileNotFoundError:
+        pass
+
     areas = {}
     for a in range(1, 78):
         incs = by_area[a]
@@ -149,7 +164,17 @@ def main():
         bus = sum(1 for i in incs if i["location_description"] in ("CTA BUS", "CTA BUS STOP"))
         tc = int(c["transit_commuters"]) if c else 0
         rec["safety"]["bus_incidents"] = bus
-        rec["safety"]["bus_per_1k_transit_commuters_yr"] = round(bus / len(YEARS) / tc * 1000, 2) if tc else None
+        rec["safety"]["bus_per_1k_transit_commuters_yr"] = round(bus / SPAN_YEARS / tc * 1000, 2) if tc else None
+        # driving: severe crashes per 100 million vehicle-miles driven by the area's households (CMAP total_vmt_est)
+        cr = crashes[a]
+        vmt = float(c["total_vmt_est"]) if c else 0
+        rec["driving"] = {
+            "severe_crashes": len(cr),
+            "deaths": sum(x["injuries_fatal"] for x in cr),
+            "per_100m_vmt": round(len(cr) / SPAN_YEARS / vmt * 1e8, 2) if vmt else None,
+            # share of severe crashes where the person hit was walking or cycling: the risk driving puts on others
+            "ped_bike_share": round(sum(1 for x in cr if x["crash_type"] in ("PEDESTRIAN", "PEDALCYCLIST")) / len(cr), 3) if cr else None,
+        }
         rec["safety"]["by_setting"] = dict(collections.Counter(
             i["location_description"].replace('"L" ', "") for i in incs).most_common())
         rec["stations"] = [r["id"] for r in stations.values() if r["community_area"] == a]
@@ -164,22 +189,33 @@ def main():
         ok = r["safety"]["bus_incidents"] >= 10
         r["safety"]["bus_city_percentile"] = pct_rank(busv, r["safety"]["bus_per_1k_transit_commuters_yr"]) if ok else None
 
+    drv = [r["driving"]["per_100m_vmt"] for r in areas.values() if r["driving"]["per_100m_vmt"] is not None and r["driving"]["severe_crashes"] >= 10]
+    for r in areas.values():
+        ok = r["driving"]["per_100m_vmt"] is not None and r["driving"]["severe_crashes"] >= 10
+        r["driving"]["city_percentile"] = pct_rank(drv, r["driving"]["per_100m_vmt"]) if ok else None
+
     meta = {
-        "window": "2023-01-01..2025-12-31",
+        "window": f"{START}..{END}",
+        "window_label": f"{START.year}–{END.year}" + ("" if END.month == 12 and END.day == 31 else f" (to {END:%b %-d})"),
+        "span_years": round(SPAN_YEARS, 2),
         "source": "Chicago Police Dept. Crimes 2001-Present (ijzp-q8t2), CTA location descriptions only",
         "station_method": f"CTA PLATFORM/STATION incidents snapped to nearest L station within {SNAP_M} m; "
                           f"train/bus incidents excluded because the coordinate is where it was reported, not where it happened.",
         "area_method": "All CTA incidents grouped by the Community Area field in the police record. Bus rate = CTA BUS + CTA BUS STOP incidents per year per 1,000 transit commuters living in the area (CMAP community data snapshot); areas with <10 bus incidents are not ranked.",
         "area_bus_median": sorted(busv)[len(busv) // 2],
+        "area_driving_median": sorted(drv)[len(drv) // 2] if drv else None,
+        "driving_method": "Severe crashes (fatal or incapacitating injury, Chicago Traffic Crashes) located in the area, per year, per 100 million vehicle-miles driven by households living there (CMAP). Areas with <10 severe crashes are not ranked.",
         "normalized": rides is not None,
         "unsnapped_station_incidents": unsnapped,
         "city_station_median": sorted(x for x in allv if x is not None)[len(allv) // 2],  # among ranked stations
         "ranked_stations": len(allv),
         "caveats": [
             "Reported incidents, not risk: reporting and policing intensity differ by station and area.",
-            "Counts without ridership make busy stations look dangerous, so stations are compared per 100,000 entries (2023-2025 turnstile entries).",
-            "Stations with confidence 'low' (<10 incidents in 3 years) should not be ranked.",
+            "Counts without ridership make busy stations look dangerous, so stations are compared per 100,000 entries (turnstile entries over the same window).",
+            "Stations with confidence 'low' (<10 incidents in the window) should not be ranked.",
             "Bus rates divide by transit commuters who LIVE in the area, not everyone riding buses through it; areas with few transit commuters (often places with poorer service) get inflated rates.",
+            "Driving rates divide crashes that happen in an area by miles driven by people who live there; areas people drive through (the Loop, expressway corridors) look worse than their residents' own risk.",
+            "Per-entry (L), per-commuter (bus) and per-mile (car) rates use different units, so compare each mode with the city median, not with each other.",
             "High-rate areas are mostly on the South and West Sides; show this with context on policing and disinvestment, not as a label on a neighborhood.",
         ],
     }
