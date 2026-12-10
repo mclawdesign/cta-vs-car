@@ -191,7 +191,22 @@ function costCard(a) {
       <span class="n">${usd(v)}</span></div>`).join("")}</div>
     <p>Households here have <b>${c.autos_per_hh}</b> cars on average${perCar ? `; each one costs about <b>${usd(perCar)} a year</b> to own and drive` : ""}.
       Housing plus transportation takes <b>${c.ht_pct_income}%</b> of a typical income here (CNT counts 45% or less as affordable).</p>
+    ${passVsCar()}
     <p class="small muted">${esc(meta.cost_method || "")}</p>`;
+}
+
+// Citywide comparison: an unlimited CTA pass vs the average cost of a new car (same for every area)
+function passVsCar() {
+  const p = meta.prices || {};
+  if (!p.pass_30day_full || !p.total_annual_cost) return "";
+  const rows = [["CTA 30-day pass × 12", p.pass_30day_x12 || p.pass_30day_full * 12, "transit"], ["New car, average (AAA)", p.total_annual_cost, ""]];
+  const max = d3.max(rows, (r) => r[1]);
+  return `<hr><h3>Car or pass, a year</h3>
+    <div class="bars">${rows.map(([t, v, k]) => `<div class="bar"><span class="t">${t}</span>
+      <span class="track"><span class="fill ${k ? "other" : ""}" style="width:${(v / max * 100).toFixed(1)}%;display:block"></span></span>
+      <span class="n">${usd(v)}</span></div>`).join("")}</div>
+    <p>A ${usd(p.pass_30day_full)} pass rides the L and buses without limit. Paying per ride, it's ${d3.format("$.2f")(p.L_train_full)} on the L and ${d3.format("$.2f")(p.bus_full)} on the bus. A new car costs about <b>${d3.format(".0f")(p.total_annual_cost / (p.pass_30day_x12 || 900))} times</b> a year of passes, before parking.</p>
+    <p class="small muted">${esc(meta.prices_source || "")}</p>`;
 }
 
 function pendingCard(title, what) {
