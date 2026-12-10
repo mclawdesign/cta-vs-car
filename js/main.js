@@ -13,6 +13,12 @@ const LEGEND_COLOR = {RD:"#e0263f", BL:"#1fb0e8", BR:"#a8754f", GR:"#1fbf5a", OR
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pct = (x) => x == null ? "–" : Math.round(x * 100) + "%";
 const fmt = d3.format(",");
+// band(): turn a city percentile into plain words, so cards say "higher than most" instead of "72%"
+function band(p) {
+  if (p == null) return "";
+  const [cls, txt] = p >= 0.67 ? ["hi", "Higher than most of the city"] : p <= 0.33 ? ["lo", "Lower than most of the city"] : ["mid", "About typical for Chicago"];
+  return `<span class="chip ${cls}">${txt}</span>`;
+}
 const label = (s) => `${s.name} (${s.lines.join(", ") || "L"})`;
 const areaLabel = (a) => `${a.name} (neighborhood)`;
 const PERSON = new Set(["BATTERY","ASSAULT","ROBBERY","CRIMINAL SEXUAL ASSAULT","SEX OFFENSE","HOMICIDE","KIDNAPPING","HUMAN TRAFFICKING","INTIMIDATION","STALKING"]);
@@ -25,6 +31,8 @@ let selArea = null;       // the chosen community-area record (from the station,
 let destArea = null;      // the trip's destination community-area record
 let od = null, odIx = new Map();   // trip-time matrix (data/od.json) and area id -> row/column index
 let storyMode = "pick", exMode = "rate";
+// the user's own assumptions (set in the first step); every verdict is recomputed from these
+const habits = {trips: 10, ownCar: false, parkHours: 8};
 
 function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -135,47 +143,61 @@ function caveats() {
   return `<details><summary>What these numbers do and don't mean</summary><ul>${(meta.caveats || []).map((c) => `<li>${esc(c)}</li>`).join("")}</ul></details>`;
 }
 
-// The L station half of the safety card
+// Every number on a card gets three parts (Roger, 2026-12-10):
+//   the number + what it means  ->  a chip: good or bad against a benchmark  ->  "Why": the main reason in the data
+const why = (t) => t ? `<p class="why"><b>Why?</b> ${t}</p>` : "";
+const chip = (cls, txt) => `<span class="chip ${cls}">${txt}</span>`;
+
+// The L station part of the safety card
 function stationPart(s) {
   const f = s.safety;
   const head = `<h3>On the L · ${esc(label(s))}</h3>`;
   if (f.confidence === "low") {
-    return `${head}<p class="big tnum">${fmt(f.incidents)} <small>reported incidents on the platform or in the station, ${meta.window_label}</small></p>
-      <p>That is too few to compare with other stations, so this station is not ranked.</p>`;
+    return `${head}${chip("mid", "Too few reports to judge")}<p class="big tnum">${fmt(f.incidents)} <small>reported incidents on the platform or in the station in 3 years</small></p>
+      ${why("With fewer than 10 reports, one bad week would swing the rate, so this station isn't compared with others.")}`;
   }
   // per_100k_entries -> "1 incident for every N entries", easier to picture than a rate
-  const oneIn = d3.format(",.2r")(1e5 / f.per_100k_entries);
-  return `${head}<p class="big tnum">${f.per_100k_entries} <small>reported incidents per 100,000 entries (city median ${meta.city_station_median})</small></p>
-    <p>About <b>1 reported incident for every ${oneIn} entries</b>: ${fmt(f.rate_incidents)} incidents over ${fmt(f.entries)} entries, ${meta.rate_window_label}.
-      Per rider, higher than ${pct(f.city_percentile)} of the ${meta.ranked_stations} ranked stations.
-      <b>${pct(f.person_share)}</b> were against a person (coral bars); <b>${pct(f.night_share)}</b> happened between 8 pm and 6 am.</p>
+  const oneIn = d3.format(",.2r")(1e5 / f.per_100k_entries), medIn = d3.format(",.2r")(1e5 / meta.city_station_median);
+  const top = f.top_types[0], topPerson = PERSON.has(top.type);
+  const reason = topPerson
+    ? `The most common report is ${esc(top.type.toLowerCase())}: ${pct(f.person_share)} of reports here were against a person, and ${pct(f.night_share)} happened between 8 pm and 6 am.`
+    : `Most reports here are ${esc(top.type.toLowerCase())}, not attacks on people. Only ${pct(f.person_share)} were against a person.`;
+  return `${head}${band(f.city_percentile)}<p class="big tnum">1 in ${oneIn} <small>entries had a reported incident. The typical L station: 1 in ${medIn}.</small></p>
+    ${why(reason)}
     ${bars(f.top_types)}
-    ${meta.station_rate_note ? `<p class="small muted">${esc(meta.station_rate_note)}</p>` : ""}`;
+    <p class="small muted">${fmt(f.rate_incidents)} reports over ${fmt(f.entries)} entries, ${meta.rate_window_label}. Coral bars are against a person. ${esc(meta.station_rate_note || "")}</p>`;
 }
 
-// The bus half of the safety card, for a community area
+// The bus part of the safety card, for a community area
 function busPart(a) {
   const f = a.safety, p = a.profile || {};
   const head = `<h3>On the bus · ${esc(a.name)}</h3>`;
-  const context = p.transit_pct != null ? `<p class="small muted">${p.transit_pct}% of commuters here ride transit, and ${p.no_veh_pct}% of households have no car.</p>` : "";
   if (f.bus_city_percentile == null) {
-    return `${head}<p class="big tnum">${fmt(f.bus_incidents)} <small>reported incidents on buses or at bus stops, ${meta.window_label}</small></p>
-      <p>Too few to compare with other neighborhoods.</p>${context}`;
+    return `${head}${chip("mid", "Too few reports to judge")}<p class="big tnum">${fmt(f.bus_incidents)} <small>reported incidents on buses or at bus stops in 3 years</small></p>`;
   }
-  return `${head}<p class="big tnum">${f.bus_per_1k_transit_commuters_yr} <small>reported bus incidents a year per 1,000 transit commuters (city median ${meta.area_bus_median})</small></p>
-    <p>${fmt(f.bus_incidents)} incidents on buses or at bus stops in ${meta.window_label}. Higher than ${pct(f.bus_city_percentile)} of ranked neighborhoods.</p>${context}`;
+  const r = f.bus_per_1k_transit_commuters_yr, med = meta.area_bus_median;
+  const few = p.transit_commuters != null && p.transit_commuters < 2000;
+  const reason = few
+    ? `Only ${fmt(p.transit_commuters)} transit commuters live here, so a handful of reports makes the rate look high. Riders from other areas pass through too.`
+    : r > med ? `${fmt(f.bus_incidents)} reports on buses and at stops in 3 years, against ${fmt(p.transit_commuters)} local transit commuters. Busy corridors and heavier policing both raise report counts.`
+              : `${fmt(f.bus_incidents)} reports in 3 years for ${fmt(p.transit_commuters)} local transit commuters: a large riding population keeps the rate down.`;
+  return `${head}${band(f.bus_city_percentile)}<p class="big tnum">${r} <small>reported bus incidents a year per 1,000 transit commuters (Chicago's typical neighborhood: ${med})</small></p>
+    ${why(reason)}`;
 }
 
-// The car half of the safety card: severe crashes in the area per 100 million miles driven
+// The car part of the safety card: traffic deaths per mile driven, against the US rate
 function drivePart(a) {
-  const f = a.driving;
+  const f = a.driving, us = meta.us_deaths_per_100m_vmt, city = meta.city_deaths_per_100m_vmt;
   const head = `<h3>If you drove · ${esc(a.name)}</h3>`;
-  const others = f.ped_bike_share != null ? `<p class="small muted">${pct(f.ped_bike_share)} of these crashes hit someone walking or cycling: driving moves risk onto other people too.</p>` : "";
+  const others = f.ped_bike_share != null ? `${pct(f.ped_bike_share)} of the people seriously hurt in crashes here were walking or cycling: driving puts risk on people who didn't choose it.` : "";
   if (f.city_percentile == null) {
-    return `${head}<p class="big tnum">${fmt(f.severe_crashes)} <small>crashes with a death or serious injury, ${meta.window_label}</small></p><p>Too few to compare.</p>${others}`;
+    return `${head}${chip("mid", "Too few crashes to judge")}<p class="big tnum">${fmt(f.severe_crashes)} <small>crashes with a death or serious injury in 3 years</small></p>${why(others)}`;
   }
-  return `${head}<p class="big tnum">${f.per_100m_vmt} <small>serious-injury or fatal crashes per 100 million miles driven (city median ${meta.area_driving_median})</small></p>
-    <p>${fmt(f.severe_crashes)} such crashes in ${meta.window_label}, ${fmt(f.deaths)} people killed. Higher than ${pct(f.city_percentile)} of neighborhoods.</p>${others}`;
+  const d = f.deaths_per_100m_vmt;
+  const vsUS = d == null ? "" : d > us * 1.15 ? chip("hi", "Deadlier than the US average") : d < us * 0.85 ? chip("lo", "Less deadly than the US average") : chip("mid", "About the US average");
+  return `${head}${vsUS}${band(f.city_percentile)}<p class="big tnum">${d} <small>traffic deaths per 100 million miles driven (US: ${us}, all of Chicago: ${city})</small></p>
+    ${why(`${fmt(f.deaths)} people were killed and ${fmt(f.severe_crashes)} crashes caused death or serious injury here in 3 years. ${others}`)}
+    <p class="small muted">${esc(meta.us_deaths_source || "")}. Chicago's miles are those driven by residents; crashes are counted where they happen.</p>`;
 }
 
 function safetyCard(s, a) {
@@ -191,20 +213,25 @@ function safetyCard(s, a) {
 // Cost card: CNT H+T modeled yearly transportation cost for a typical household in the area
 const usd = d3.format("$,.0f");
 function costCard(a) {
-  const head = `<h3>Cost${a ? " · " + esc(a.name) : ""}</h3>`;
-  if (!a) return `${head}<p class="big">Pick a station or neighborhood first</p>`;
-  if (!a.cost) return `${head}<p class="big">No cost data for this area</p>`;
+  const W = week(), P = meta.prices || {}, usd2 = d3.format("$.2f");
+  const head = `<h3>Cost${selArea && destArea ? ` · ${esc(selArea.name)} → ${esc(destArea.name)}` : a ? " · " + esc(a.name) : ""}</h3>`;
+  const ownShare = W ? W.own / W.car : 0;
+  const top = W ? `${chip(W.perTrip > W.T.fare * 3 ? "hi" : "mid", `Driving costs ${d3.format(".0f")(W.perTrip / W.T.fare)}× the fare`)}
+    <p class="big tnum">${usd2(W.perTrip)} <small>is what each car trip really costs, vs</small> ${usd2(W.T.fare)} <small>on the CTA</small></p>
+    ${why(habits.ownCar ? "You already own the car, so this is only fuel, upkeep and parking: the cost you'd add by driving this trip."
+      : `Most of it, ${pct(ownShare)}, is owning the car (payments, insurance, registration), which you pay even on days you don't drive. ${W.park > W.run ? `Parking at ${esc(destArea.name)} costs more than the fuel.` : ""}`)}
+    <div class="bars">${[["Owning the car", W.own], ["Fuel and upkeep", W.run], ["Parking", W.park], ["CTA (capped at a 7-day pass)", W.cta, "transit"]]
+      .map(([t, v, k]) => `<div class="bar"><span class="t">${t}</span><span class="track"><span class="fill ${k ? "other" : ""}" style="width:${(v / Math.max(W.car, W.cta) * 100).toFixed(1)}%;display:block"></span></span><span class="n">${usd(v)}</span></div>`).join("")}</div>
+    <p class="small muted">Assumes ${W.n} trips a week and ${habits.parkHours} h parked per visit. ${habits.ownCar ? "You said you already own a car, so owning it isn't counted." : `Owning = AAA 2026 new-car fixed costs (${usd(P.ownership_subtotal)}/yr) spread over 52 weeks.`}
+      Parking = ${W.T.park ? usd2(W.T.park.meter_usd_hr) : "$0"}/hr meter at ${esc(destArea.name)} × ${habits.parkHours} h${W.T.park && W.T.park.free_side_streets_likely ? ", an upper bound: free side streets are likely there" : ""}.</p>`
+    : `<p class="big">Pick a start and destination to price your trip</p>`;
+  if (!a || !a.cost) return head + top + passVsCar();
   const c = a.cost, m = meta.cost_median || {};
-  const rows = [["Owning cars", c.auto_ownership_yr, ""], ["Driving them (fuel, upkeep)", c.driving_yr, ""], ["Transit fares", c.transit_yr, "transit"]];
-  const max = d3.max(rows, (r) => r[1]) || 1;
-  const perCar = c.autos_per_hh > 0 ? (c.auto_ownership_yr + c.driving_yr) / c.autos_per_hh : null;
-  return `${head}<p class="big tnum">${usd(c.transport_yr)} <small>a year on getting around, for a typical household here (city median ${usd(m.transport_yr)})</small></p>
-    <div class="bars">${rows.map(([t, v, k]) => `<div class="bar"><span class="t">${t}</span>
-      <span class="track"><span class="fill ${k ? "other" : ""}" style="width:${(v / max * 100).toFixed(1)}%;display:block"></span></span>
-      <span class="n">${usd(v)}</span></div>`).join("")}</div>
-    <p>Households here have <b>${c.autos_per_hh}</b> cars on average${perCar ? `; each one costs about <b>${usd(perCar)} a year</b> to own and drive` : ""}.
-      Housing plus transportation takes <b>${c.ht_pct_income}%</b> of a typical income here (CNT counts 45% or less as affordable).</p>
-    ${passVsCar()}
+  return `${head}${top}${passVsCar()}
+    <hr><h3>Households in ${esc(a.name)}</h3>
+    ${c.ht_pct_income > 45 ? chip("hi", "Housing + transport over the affordable line") : chip("lo", "Housing + transport within the affordable line")}
+    <p class="big tnum">${c.ht_pct_income}% <small>of a typical income goes to housing plus transportation. CNT counts 45% or less as affordable.</small></p>
+    ${why(`Getting around costs a typical household here ${usd(c.transport_yr)} a year (Chicago's typical neighborhood: ${usd(m.transport_yr)}); ${pct(c.auto_ownership_yr / c.transport_yr)} of that is owning cars, at ${c.autos_per_hh} cars per household. ${c.transport_yr < m.transport_yr ? "Fewer cars per household is why it's cheaper than most." : "More cars per household is why it costs more than most."}`)}
     <p class="small muted">${esc(meta.cost_method || "")}</p>`;
 }
 
@@ -246,6 +273,23 @@ function trip() {
   };
 }
 
+// week(): the trip repeated over a week, using the user's habits. Everything the verdicts need.
+//   car cost  = ownership spread over 52 weeks (skipped if you already own one) + fuel/upkeep per mile + parking
+//   CTA cost  = pay per ride, capped at a 7-day pass
+function week() {
+  const T = trip(); if (!T || T.transit == null || T.car == null) return null;
+  const P = meta.prices || {}, n = habits.trips;
+  const own = habits.ownCar ? 0 : (P.ownership_subtotal || 0) / 52;
+  const run = (T.carRun || 0) * n;
+  const meter = T.park ? T.park.meter_usd_hr : 0;
+  const park = meter * habits.parkHours * (n / 2);          // you park once per round trip
+  const car = own + run + park;
+  const cta = Math.min(n * T.fare, P.pass_7day || 20);
+  const saved = (T.transit - T.car) * n;                     // minutes driving saves per week (negative = CTA faster)
+  const perTrip = car / n, perMin = T.transit > T.car ? (perTrip - T.fare) / (T.transit - T.car) : null;
+  return {n, own, run, park, car, cta, saved, perTrip, perMin, T};
+}
+
 function timeCard() {
   const head = `<h3>Time${selArea && destArea ? ` · ${esc(selArea.name)} → ${esc(destArea.name)}` : ""}</h3>`;
   if (!selArea) return `${head}<p class="big">Pick where you start first</p>${selected ? `<p class="muted">${esc(selected.name)} is outside Chicago's community areas, so trip times aren't available.</p>` : ""}`;
@@ -256,9 +300,22 @@ function timeCard() {
   if (!T || T.transit == null) return `${head}<p class="big">No CTA trip under 3 hours</p>`;
   const max = d3.max([T.hi ?? T.transit, T.car ?? 0]) || 1, w = (v) => (v / max * 100).toFixed(1);
   const parkSearch = T.car != null && T.drive != null ? T.car - T.drive : null;
-  const faster = T.car != null ? (T.transit < T.car ? "The CTA is faster" : T.transit - T.car < 10 ? "About the same" : "Driving is faster") : "";
-  return `${head}<p class="big tnum">${mins(T.transit)} <small>by CTA vs</small> ${mins(T.car)} <small>by car, on a weekday 8–9 am</small></p>
-    <p><b>${faster}</b>${T.car != null ? `, by ${mins(Math.abs(T.transit - T.car))}` : ""}.</p>
+  // benchmark: how many times longer the CTA takes than the car, against the median of every trip in the city
+  const ratio = T.car ? T.transit / T.car : null, med = meta.od_median_ratio;
+  const verdict = ratio == null ? "" : ratio <= meta.od_ratio_q1 ? chip("lo", "Better than most trips for transit")
+    : ratio >= meta.od_ratio_q3 ? chip("hi", "Worse than most trips for transit") : chip("mid", "A typical trip for transit");
+  // why: is there an L line that serves both neighbourhoods? (a direct ride vs transfers or buses)
+  const linesIn = (a) => new Set(a.stations.flatMap((id) => stationById.get(id)?.lines || []));
+  const lf = linesIn(selArea), lt = linesIn(destArea), shared = [...lf].filter((l) => lt.has(l));
+  const reason = [
+    ratio < 1 ? "The CTA beats the car here: traffic and parking cost the driver more than waiting and walking cost the rider."
+      : shared.length ? `The ${shared.join(" and ")} Line${shared.length > 1 ? "s run" : " runs"} through both neighborhoods, so you can ride one train without transferring.`
+      : lf.size && lt.size ? "Both neighborhoods have L stations, but no single line connects them, so the trip needs a transfer or a bus."
+      : `${esc((!lf.size ? selArea : destArea).name)} has no L station, so this trip relies on buses and walking.`,
+    T.hi - T.lo >= 8 ? `Leaving a few minutes earlier or later changes the CTA time by up to ${Math.round(T.hi - T.lo)} min: service on this route is infrequent.` : "",
+  ].join(" ");
+  return `${head}${verdict}<p class="big tnum">${ratio ? d3.format(".1f")(ratio) + "×" : "–"} <small>as long by CTA as by car (${mins(T.transit)} vs ${mins(T.car)}). Across Chicago the CTA typically takes ${med}× as long.</small></p>
+    ${why(reason)}
     <div class="bars">
       <div class="bar"><span class="t">CTA, door to door</span>
         <span class="range"><span style="left:${w(T.lo ?? T.transit)}%;width:${(w(T.hi ?? T.transit) - w(T.lo ?? T.transit)).toFixed(1)}%"></span><i style="left:${w(T.transit)}%"></i></span>
@@ -273,21 +330,24 @@ function timeCard() {
 
 // Trade-off: the chosen trip side by side, plus the yearly picture
 function tradeoffCard() {
-  const P = meta.prices || {}, T = trip();
-  const head = `<h3>Your trade-off${T ? ` · ${esc(selArea.name)} → ${esc(destArea.name)}` : ""}</h3>`;
-  if (!T) return `${head}<p class="big">Pick a start and a destination to compare</p>`;
-  const usd2 = d3.format("$.2f");
-  const park = T.park ? `${usd2(T.park.meter_usd_hr)}/hr${T.park.free_side_streets_likely ? " (free side streets likely)" : ""}` : "–";
-  // only show the station rate if the station is ranked (10+ incidents)
+  const W = week();
+  const head = `<h3>Your trade-off${W ? ` · ${esc(selArea.name)} → ${esc(destArea.name)}` : ""}</h3>`;
+  if (!W) return `${head}<p class="big">Pick a start and a destination to compare</p>`;
+  const T = W.T, usd2 = d3.format("$.2f");
   const sa = selArea.safety, dr = selArea.driving, st = selected && selected.safety.confidence !== "low" ? selected.safety : null;
-  return `${head}<table class="cmp"><thead><tr><th></th><th>CTA</th><th>Car</th></tr></thead><tbody>
-      <tr><td>Time, one way</td><td>${mins(T.transit)}</td><td>${mins(T.car)}</td></tr>
-      <tr><td>Cost, one way</td><td>${usd2(T.fare)}</td><td>${T.carRun != null ? usd2(T.carRun) + " to run" : "–"}</td></tr>
-      <tr><td>Parking at ${esc(destArea.name)}</td><td>–</td><td>${park}</td></tr>
-      <tr><td>Cost a year</td><td>${d3.format("$,")(P.pass_30day_x12 || 900)} <small>pass</small></td><td>${d3.format("$,")(P.total_annual_cost || 0)} <small>new car</small></td></tr>
-      <tr><td>Safety near you</td><td>${st ? `${st.per_100k_entries} per 100k entries` : sa.bus_per_1k_transit_commuters_yr != null ? `${sa.bus_per_1k_transit_commuters_yr} bus incidents / 1k riders` : "–"}</td><td>${dr.per_100m_vmt != null ? `${dr.per_100m_vmt} severe crashes / 100M mi` : "–"}</td></tr>
-    </tbody></table>
-    <p class="small muted">The car's one-way cost is fuel and upkeep only (AAA per-mile rates). Owning it, insurance and parking come on top: that's the yearly row.</p>`;
+  const extra = T.transit - T.car;
+  const rows = [
+    ["Time", extra <= 0 ? chip("lo", "CTA wins") : extra <= 10 ? chip("mid", "Close") : chip("hi", "Car wins"),
+      extra <= 0 ? `The CTA is ${mins(-extra)} faster.` : `Driving is ${mins(extra)} faster each way.`],
+    ["Money", chip("lo", "CTA wins"), `${usd2(W.perTrip)} a car trip vs ${usd2(T.fare)} by CTA.`],
+    ["Safety", "",
+      `CTA near you: ${st ? band(st.city_percentile) : band(sa.bus_city_percentile) || "not enough data"}<br>Driving here: ${band(dr.city_percentile) || "not enough data"}`],
+  ];
+  const ask = extra > 0 ? `<p class="big">Is ${mins(extra)} worth ${usd2(W.perTrip - T.fare)}?</p><p>That's what driving this trip charges you for the time it saves: about ${usd(W.perMin ? W.perMin * 60 : 0)} an hour.</p>`
+    : `<p class="big">The CTA is faster and cheaper for this trip.</p>`;
+  return `${head}${ask}
+    <table class="cmp"><tbody>${rows.map(([k, c, t]) => `<tr><td>${k}</td><td>${c}</td><td>${t}</td></tr>`).join("")}</tbody></table>
+    <p class="small muted">Safety chips compare each mode with the rest of Chicago, not with each other: the numbers measure different things.</p>`;
 }
 
 function pendingCard(title, what) {
@@ -305,7 +365,7 @@ const MAPTEXT = {
 
 // render(): redraw everything that depends on the user's pick
 function render() {
-  document.getElementById("card-cost").innerHTML = costCard(selArea);
+  document.getElementById("card-cost").innerHTML = costCard(destArea || selArea);
   document.getElementById("card-time").innerHTML = timeCard();
   document.getElementById("card-tradeoff").innerHTML = tradeoffCard();
   document.getElementById("card-safety").innerHTML = safetyCard(selected, selArea);

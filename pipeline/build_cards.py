@@ -184,6 +184,7 @@ def main():
             "severe_crashes": len(cr),
             "deaths": sum(x["injuries_fatal"] for x in cr),
             "per_100m_vmt": round(len(cr) / SPAN_YEARS / vmt * 1e8, 2) if vmt else None,
+            "deaths_per_100m_vmt": round(sum(x["injuries_fatal"] for x in cr) / SPAN_YEARS / vmt * 1e8, 2) if vmt else None,
             # share of severe crashes where the person hit was walking or cycling: the risk driving puts on others
             "ped_bike_share": round(sum(1 for x in cr if x["crash_type"] in ("PEDESTRIAN", "PEDALCYCLIST")) / len(cr), 3) if cr else None,
         }
@@ -240,10 +241,15 @@ def main():
         "cost_median": cost_median,
         "prices": {k: prices.get(k) for k in ("total_annual_cost", "ownership_subtotal", "operating_subtotal",
                                               "pass_30day_full", "pass_30day_x12", "L_train_full", "bus_full",
-                                              "fuel_per_mile", "maintenance_repair_tires_per_mile")},
+                                              "fuel_per_mile", "maintenance_repair_tires_per_mile", "pass_7day")},
         "prices_source": "AAA Your Driving Costs 2026 (new car, national average, 15,000 mi/yr, parking not included); CTA fares page, 2026 (no fare change in 2026).",
         "cost_method": "CNT Housing + Transportation (H+T) Index 2022: modeled yearly costs for the Chicago region's typical household living in each block group, averaged over the community area by households. A model of typical costs, not what residents actually spend.",
         "area_driving_median": sorted(drv)[len(drv) // 2] if drv else None,
+        # whole city: all traffic deaths in areas / all resident miles, against the US rate
+        "city_deaths_per_100m_vmt": round(sum(r["driving"]["deaths"] for r in areas.values()) / SPAN_YEARS
+                                          / sum(float(c["total_vmt_est"]) for c in cmap.values()) * 1e8, 2) if cmap else None,
+        "us_deaths_per_100m_vmt": 1.20,
+        "us_deaths_source": "NHTSA, 2024 traffic fatalities: 1.20 deaths per 100 million vehicle miles traveled (https://www.nhtsa.gov/press-releases/nhtsa-estimates-39345-traffic-fatalities-2024)",
         "driving_method": "Severe crashes (fatal or incapacitating injury, Chicago Traffic Crashes) located in the area, per year, per 100 million vehicle-miles driven by households living there (CMAP). Areas with <10 severe crashes are not ranked.",
         "normalized": rides is not None,
         "unsnapped_station_incidents": unsnapped,
@@ -259,10 +265,16 @@ def main():
             "High-rate areas are mostly on the South and West Sides; show this with context on policing and disinvestment, not as a label on a neighborhood.",
         ],
     }
-    # trip-time matrix from the trip thread (pipeline there: build_od.py); passed through unchanged
+    # trip-time matrix from the trip thread (pipeline there: build_od.py); passed through, plus the
+    # citywide median of CTA time / car time, the benchmark the Time card compares each trip with
     try:
         with open("data-raw/od_times.json") as f:
-            json.dump(json.load(f), open("data/od.json", "w"), separators=(",", ":"))
+            od = json.load(f)
+        ratios = sorted(od["transit"][i][j] / od["car"][i][j] for i in range(len(od["ids"])) for j in range(len(od["ids"]))
+                        if i != j and od["transit"][i][j] and od["car"][i][j])
+        meta["od_median_ratio"] = round(ratios[len(ratios) // 2], 2)
+        meta["od_ratio_q1"], meta["od_ratio_q3"] = round(ratios[len(ratios) // 4], 2), round(ratios[3 * len(ratios) // 4], 2)
+        json.dump(od, open("data/od.json", "w"), separators=(",", ":"))
     except FileNotFoundError:
         print("no data-raw/od_times.json: Time card will be empty")
     json.dump(list(stations.values()), open("data/stations.json", "w"), separators=(",", ":"))
