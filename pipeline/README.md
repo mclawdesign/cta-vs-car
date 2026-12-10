@@ -10,7 +10,7 @@
 raw (Data Portal / CNT / ACS)
   → pipeline/build_cards.py   (Python，本機跑一次)
   → data/stations.json    key = MAP_ID      (station-level 卡：safety, time)
-  → data/areas.json       key = 1–77        (area-level 卡：safety, cost, time, climate)
+  → data/areas.json       key = 1–77        (area-level 卡：safety, cost, time)
   → data/meta.json        citywide baseline、method、caveats
   → js/main.js: d3.json("data/stations.json") → Map by id → card HTML
 ```
@@ -22,7 +22,6 @@ raw (Data Portal / CNT / ACS)
 | Safety（補充） | 區（所有 CTA incidents，用警方 record 嘅 Community Area） | by setting：train / bus / bus stop / platform | 全市 |
 | Cost | 區 | H+T（CNT）：housing %、transport %、一架車每年成本 | Chicago 平均 |
 | Time | 站 → 目的地（或區 median commute） | CTA vs 揸車門到門時間 | 同一 trip 兩個 mode |
-| Climate | 區／trip | CO₂ per trip，車 vs CTA | 同一 trip |
 
 ## Safety 數字點樣先唔會誤導（data feminism + misinformation 角度）
 1. **一定要 normalize**：Roosevelt、State/Lake、Clark/Lake 件數最多，因為人最多。已經用 CTA "L" Station Entries Daily Totals（`data-raw/cta_L_entries_daily_2023_2026.csv`，只計 2023–2025）計 `per_100k_entries`；percentile 只喺 82 個夠樣本嘅站之間排。
@@ -34,7 +33,7 @@ raw (Data Portal / CNT / ACS)
 ## 網站結構
 1. **Intro**：買車定搭 CTA？
 2. **Pick**：底圖，用家揀區或者站（只有 areas + lines + stations，冇 crime 點）。
-3. **Story（sticky 小地圖 + scroll cards）**：Cost → Time → Safety → Climate。每張卡：大數字 + 一句 plain-language 比較（「比全市 70% 嘅站低」）+ 一個細 chart（3 年 bar / 類型 stacked bar）+ 「呢個數字代表乜、唔代表乜」。小地圖只 highlight 已揀嗰個站／區。
+3. **Story（sticky 小地圖 + scroll cards）**：Cost → Time → Safety。每張卡：大數字 + 一句 plain-language 比較（「比全市 70% 嘅站低」）+ 一個細 chart（3 年 bar / 類型 stacked bar）+ 「呢個數字代表乜、唔代表乜」。小地圖只 highlight 已揀嗰個站／區。
 4. **Your trade-off**：四張卡匯總，買車 vs CTA。
 5. **(Future) Aerial option**：標明 speculative。
 6. **Explore（故事完咗先出）**：全屏地圖，toggle 揀 layer（safety rate / cost / time），區用 choropleth，站用 circle size；click 任何站／區打開同一張卡。點分佈圖可以作為 debug layer，唔係主角。
@@ -48,7 +47,7 @@ raw (Data Portal / CNT / ACS)
            "person_share":0.176,"night_share":0.197,"confidence":"ok",
            "city_percentile":0.979,"percentile_basis":"incidents"}}
 ```
-`areas.json` 每個 record 有 `safety`（多咗 `by_setting`）、`stations`，同埋 `cost` / `time` / `climate` 三個 `null` placeholder，等其他數據接入時保持同一個 shape。
+`areas.json` 每個 record 有 `safety`（多咗 `by_setting`）、`stations`，同埋 `cost` / `time` 兩個 slot，等其他數據接入時保持同一個 shape。
 
 ## 未做
-- Cost / time / climate 數據接入。
+- Time 數據接入（trip A→B）。Climate 已刪（Roger 2026-12-10）。

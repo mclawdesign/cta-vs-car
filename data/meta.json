@@ -16,6 +16,18 @@
     "transport_pct_income": 13.6,
     "ht_pct_income": 35.4
   },
+  "prices": {
+    "total_annual_cost": 12863.0,
+    "ownership_subtotal": 8506.0,
+    "operating_subtotal": 4356.0,
+    "pass_30day_full": 75.0,
+    "pass_30day_x12": 900.0,
+    "L_train_full": 2.5,
+    "bus_full": 2.25,
+    "fuel_per_mile": 0.1732,
+    "maintenance_repair_tires_per_mile": 0.1173
+  },
+  "prices_source": "AAA Your Driving Costs 2026 (new car, national average, 15,000 mi/yr, parking not included); CTA fares page, 2026 (no fare change in 2026).",
   "cost_method": "CNT Housing + Transportation (H+T) Index 2022: modeled yearly costs for the Chicago region's typical household living in each block group, averaged over the community area by households. A model of typical costs, not what residents actually spend.",
   "area_driving_median": 13.42,
   "driving_method": "Severe crashes (fatal or incapacitating injury, Chicago Traffic Crashes) located in the area, per year, per 100 million vehicle-miles driven by households living there (CMAP). Areas with <10 severe crashes are not ranked.",

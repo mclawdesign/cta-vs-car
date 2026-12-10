@@ -202,7 +202,6 @@ def main():
             "autos_per_hh": num("ht_autos_per_hh"),
         } if c.get("ht_transport_cost_yr") else None
         rec["time"] = None      # e.g. median commute by mode (ACS B08134/B08136)
-        rec["climate"] = None   # e.g. CO2 per commuter by mode
         areas[a] = rec
 
     busv = [r["safety"]["bus_per_1k_transit_commuters_yr"] for r in areas.values() if r["safety"]["bus_incidents"] >= 10]
@@ -219,6 +218,14 @@ def main():
     cost_median = {k: (lambda v: v[len(v) // 2] if v else None)(med(k)) for k in
                    ("transport_yr", "auto_ownership_yr", "driving_yr", "transit_yr", "transport_pct_income", "ht_pct_income")}
 
+    # citywide car vs CTA prices (AAA 2026 + CTA fares), packaged by the cost thread in data-raw/costs.csv
+    prices = {}
+    try:
+        with open("data-raw/costs.csv", newline="") as f:
+            prices = {r["item"]: float(r["value"]) for r in csv.DictReader(f) if r["value"]}
+    except FileNotFoundError:
+        pass
+
     meta = {
         "window": f"{START}..{END}",
         "window_label": f"{START:%b %Y}–{END:%b %Y}",
@@ -231,6 +238,10 @@ def main():
         "area_method": "All CTA incidents grouped by the Community Area field in the police record. Bus rate = CTA BUS + CTA BUS STOP incidents per year per 1,000 transit commuters living in the area (CMAP community data snapshot); areas with <10 bus incidents are not ranked.",
         "area_bus_median": sorted(busv)[len(busv) // 2],
         "cost_median": cost_median,
+        "prices": {k: prices.get(k) for k in ("total_annual_cost", "ownership_subtotal", "operating_subtotal",
+                                              "pass_30day_full", "pass_30day_x12", "L_train_full", "bus_full",
+                                              "fuel_per_mile", "maintenance_repair_tires_per_mile")},
+        "prices_source": "AAA Your Driving Costs 2026 (new car, national average, 15,000 mi/yr, parking not included); CTA fares page, 2026 (no fare change in 2026).",
         "cost_method": "CNT Housing + Transportation (H+T) Index 2022: modeled yearly costs for the Chicago region's typical household living in each block group, averaged over the community area by households. A model of typical costs, not what residents actually spend.",
         "area_driving_median": sorted(drv)[len(drv) // 2] if drv else None,
         "driving_method": "Severe crashes (fatal or incapacitating injury, Chicago Traffic Crashes) located in the area, per year, per 100 million vehicle-miles driven by households living there (CMAP). Areas with <10 severe crashes are not ranked.",
@@ -248,6 +259,12 @@ def main():
             "High-rate areas are mostly on the South and West Sides; show this with context on policing and disinvestment, not as a label on a neighborhood.",
         ],
     }
+    # trip-time matrix from the trip thread (pipeline there: build_od.py); passed through unchanged
+    try:
+        with open("data-raw/od_times.json") as f:
+            json.dump(json.load(f), open("data/od.json", "w"), separators=(",", ":"))
+    except FileNotFoundError:
+        print("no data-raw/od_times.json: Time card will be empty")
     json.dump(list(stations.values()), open("data/stations.json", "w"), separators=(",", ":"))
     json.dump(list(areas.values()), open("data/areas.json", "w"), separators=(",", ":"))
     json.dump(meta, open("data/meta.json", "w"), indent=2)

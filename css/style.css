@@ -47,7 +47,7 @@ p{margin:0 0 1em}
 .step{min-height:80vh;display:flex;flex-direction:column;justify-content:center;opacity:.35;transition:opacity .3s}
 .step.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.step{transition:none}}
-input#pick{width:100%;max-width:420px;height:48px;padding:0 14px;font-size:16px;background:var(--panel);border:1px solid var(--faint);border-radius:6px;margin-top:6px}
+input#pick,input#dest{width:100%;max-width:420px;height:48px;padding:0 14px;font-size:16px;background:var(--panel);border:1px solid var(--faint);border-radius:6px;margin-top:6px}
 
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 24px}
 .card h3{font-size:14px;font-weight:500;color:var(--muted);font-family:var(--body);margin:0 0 4px}
@@ -55,7 +55,7 @@ input#pick{width:100%;max-width:420px;height:48px;padding:0 14px;font-size:16px;
 .card .big small{font-size:16px;font-weight:500;color:var(--muted)}
 .card.pending .big{color:var(--faint)}
 .bars{display:grid;gap:6px;margin:14px 0}
-.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:13px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:13px}
 .bar .t{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar .track{height:10px;background:#1a1a1a;border-radius:2px}
 .bar .fill{height:100%;background:var(--coral);border-radius:2px}
@@ -89,4 +89,12 @@ svg text{fill:var(--ink);font:13px var(--body);paint-order:stroke;stroke:#000;st
   .exgrid{grid-template-columns:minmax(0,1fr)}
   .fig.tall{min-height:520px}
 }
-@media (max-width:600px){.bar{grid-template-columns:minmax(0,8em) minmax(0,1fr) 2.6em}.card{padding:18px}}
+@media (max-width:600px){.bar{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3.8em}.card{padding:18px}}
+
+.lbl2{display:block;margin-top:14px}
+.range{position:relative;height:14px;background:#1a1a1a;border-radius:2px}
+.range span{position:absolute;top:0;bottom:0;background:var(--teal);opacity:.35;border-radius:2px}
+.range i{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--teal)}
+table.cmp{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+table.cmp th,table.cmp td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+table.cmp th:first-child,table.cmp td:first-child{text-align:left;color:var(--muted)}
