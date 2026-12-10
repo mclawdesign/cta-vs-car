@@ -202,7 +202,6 @@ def main():
             "autos_per_hh": num("ht_autos_per_hh"),
         } if c.get("ht_transport_cost_yr") else None
         rec["time"] = None      # e.g. median commute by mode (ACS B08134/B08136)
-        rec["climate"] = None   # e.g. CO2 per commuter by mode
         areas[a] = rec
 
     busv = [r["safety"]["bus_per_1k_transit_commuters_yr"] for r in areas.values() if r["safety"]["bus_incidents"] >= 10]

@@ -46,7 +46,7 @@ function drawMap(el, mode) {
 
   const sized = ["safety", "rate", "incidents"].includes(mode);
   const shaded = ["safety", "rate", "bus", "drive", "cost"].includes(mode);
-  const dim = ["time", "climate", "tradeoff"].includes(mode);
+  const dim = ["time", "tradeoff"].includes(mode);
   const val = mode === "incidents" ? (d) => d.safety.incidents : (d) => d.safety.per_100k_entries ?? 0;
   const r = d3.scaleSqrt().domain([0, d3.max(stations.filter((d) => d.safety.confidence !== "low"), val)]).range([1.5, W < 520 ? 11 : 16]);
   // which area number to shade: driving mode -> severe crashes per 100M miles, otherwise bus rate
@@ -204,7 +204,6 @@ const MAPTEXT = {
   cost: "Shading: yearly transportation cost for a typical household (CNT H+T, modeled). Darker is cheaper.",
   time: "Time will compare a door-to-door trip by car and by CTA.",
   safety: "Dots: L incidents per 100,000 entries (grey: too few to rank). Shading: bus incidents per 1,000 transit commuters a year. The driving figure is in the explore map.",
-  climate: "Climate will compare CO₂ per trip by car and by CTA.",
   tradeoff: ""
 };
 
@@ -213,7 +212,6 @@ function render() {
   document.getElementById("card-cost").innerHTML = costCard(selArea);
   document.getElementById("card-time").innerHTML = pendingCard("Time", "Door-to-door minutes by car and by CTA for a typical trip from your station.");
   document.getElementById("card-safety").innerHTML = safetyCard(selected, selArea);
-  document.getElementById("card-climate").innerHTML = pendingCard("Climate", "Carbon per trip by car and by CTA.");
   document.querySelectorAll(".card").forEach((c) => c.classList.toggle("pending", c.querySelector(".big")?.textContent === "Data in progress"));
   document.getElementById("maplabel").textContent = MAPTEXT[storyMode];
   if (selected || selArea) document.getElementById("excard").innerHTML = safetyCard(selected, selArea);
@@ -275,7 +273,7 @@ Promise.all(["stations.json", "areas.json", "meta.json", "areas_geo.json", "line
   if (back && back.lonlat) choose(back); else if (back) chooseArea(back); else render();
 
   // Scrollama watches each .step; when one crosses 55% of the screen height, onStepEnter fires
-  // and we read its data-step attribute (pick / cost / time / safety / climate / tradeoff)
+  // and we read its data-step attribute (pick / cost / time / safety / tradeoff)
   const scroller = scrollama();
   scroller.setup({step: ".step", offset: 0.55}).onStepEnter(({element}) => {
     document.querySelectorAll(".step").forEach((x) => x.classList.toggle("on", x === element));

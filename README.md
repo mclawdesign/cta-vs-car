@@ -22,7 +22,7 @@ Deploy: GitHub Pages from the `main` branch root (Settings → Pages). Pages on 
 | `pipeline/` | Scripts that turn raw data into card data. `pipeline/README.md` has the method. |
 
 ## Adding data
-Drop new raw files in `data-raw/`, extend a script in `pipeline/`, and write the output into the existing `cost` / `time` / `climate` slots of `areas.json` so every card keeps the same shape. Then replace the matching `pendingCard(...)` call in `js/main.js`.
+Drop new raw files in `data-raw/`, extend a script in `pipeline/`, and write the output into the existing `cost` / `time` slots of `areas.json` so every card keeps the same shape. Then replace the matching `pendingCard(...)` call in `js/main.js`.
 
 ## To do
-- Cost (CNT H+T), time, climate datasets; trade-off summary step.
+- Time (trip A→B), trade-off summary step. Climate card dropped (Roger, 2026-12-10).
