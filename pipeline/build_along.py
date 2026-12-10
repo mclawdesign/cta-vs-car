@@ -17,6 +17,7 @@ Output: data/along.json (compact), read by the site's trip story.
 Run (needs `pip install r5py geopandas networkx` and Java 21 for the car part):
   python3 pipeline/build_along.py google_transit.zip chicago.osm.pbf origins.geojson
   python3 pipeline/build_along.py google_transit.zip --skip-car      # L and bus only, no Java needed
+  add --car-routes car_routes.gpkg to reuse routes saved by an earlier run (routing takes ~6 minutes)
 origins.geojson = the population-weighted area centres made by pipeline/build_od.py.
 """
 import sys, json, heapq, zipfile, io, datetime, os, tempfile
@@ -54,7 +55,9 @@ st["sta"] = st.stop_id.map(parent); st["dep"] = st.departure_time.map(secs); st[
 nx = st.groupby("trip_id").shift(-1)
 e = pd.DataFrame({"line": st.route_id, "a": st.sta, "b": nx.sta, "run": nx.arr - st.dep}).dropna()
 e = e[e.a != e.b].groupby(["line", "a", "b"]).run.median().reset_index()
-edges = [(l, int(a), int(b), r / 60) for l, a, b, r in e.values]
+NAMES = {"Red": "Red", "Blue": "Blue", "Brn": "Brown", "G": "Green", "Org": "Orange",
+         "Pink": "Pink", "P": "Purple", "Y": "Yellow"}            # GTFS route_id -> name on the card
+edges = [(NAMES[l], int(a), int(b), r / 60) for l, a, b, r in e.values]
 
 # 2. Shortest trip between every pair of stations. A node is (station, line), so changing lines
 #    costs TRANSFER_MIN and the route knows which lines it uses.
@@ -170,7 +173,10 @@ out["meta"]["sources"]["bus"] = "Chicago Police crimes (ijzp-q8t2); CTA bus ride
 print("bus:", len(BUS), "routes", out["bus_city"])
 
 # ---------------------------------------------------------------- car
-if not SKIP_CAR:
+CACHE = sys.argv[sys.argv.index("--car-routes") + 1] if "--car-routes" in sys.argv else None
+if not SKIP_CAR and CACHE and os.path.exists(CACHE):
+    car_routes = gpd.read_file(CACHE)
+elif not SKIP_CAR:
     import r5py
     OSM, ORIG = sys.argv[2], sys.argv[3]
     pts = gpd.read_file(ORIG)[["id", "geometry"]]
@@ -190,6 +196,8 @@ if not SKIP_CAR:
     it = it[it.transport_mode.astype(str).str.contains("CAR")]
     car_routes = it.dissolve(by="from_id").reset_index()[["from_id", "geometry"]].merge(
         pairs[["pid", "id_o", "id_d"]], left_on="from_id", right_on="pid")
+    if CACHE: gpd.GeoDataFrame(car_routes, geometry="geometry", crs=4326).to_file(CACHE, driver="GPKG")
+if not SKIP_CAR:
     sys.path.insert(0, os.path.dirname(__file__))
     from along_car import car_part
     res = car_part(gpd.GeoDataFrame(car_routes, geometry="geometry", crs=4326))
