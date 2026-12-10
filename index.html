@@ -17,27 +17,28 @@
 
 <section class="hero band"><div class="wrap">
   <h1>Should you buy a car, or ride the L?</h1>
-  <p class="lead">Most advice about this choice is about someone else's commute. Pick your own station, and every number below is about the place you actually live.</p>
+  <p class="lead">Most advice about this choice is about someone else's commute. Pick your own trip, and every number below is about the places you actually go.</p>
 </div></section>
 
 <section id="story" class="story">
   <div class="sticky"><div class="fig" id="storymap"></div><p class="maplabel" id="maplabel"></p></div>
   <div class="steps">
     <div class="step" data-step="pick">
-      <h2>Start with where you live</h2>
-      <p>Type a station or neighborhood, or tap the map. Ride the bus? Pick your neighborhood.</p>
-      <label for="pick" class="small muted">L station or neighborhood</label>
+      <h2>Pick a trip you actually make</h2>
+      <p>Where do you start, and where are you going? Type a station or neighborhood, or tap the map (the first tap sets the start).</p>
+      <label for="pick" class="small muted">From: L station or neighborhood</label>
       <input id="pick" list="stationlist" autocomplete="off" placeholder="e.g. Logan Square">
+      <label for="dest" class="small muted lbl2">To: neighborhood</label>
+      <input id="dest" list="arealist" autocomplete="off" placeholder="e.g. The Loop">
       <datalist id="stationlist"></datalist>
+      <datalist id="arealist"></datalist>
       <p class="small muted" id="pickmsg"></p>
     </div>
-    <div class="step" data-step="cost"><div class="card" id="card-cost"></div></div>
     <div class="step" data-step="time"><div class="card" id="card-time"></div></div>
+    <div class="step" data-step="cost"><div class="card" id="card-cost"></div></div>
     <div class="step" data-step="safety"><div class="card" id="card-safety"></div></div>
-    <div class="step" data-step="tradeoff">
-      <h2>Your trade-off</h2>
-      <p>When all four cards have data, this step will put car and CTA side by side for your station. For now only safety is built.</p>
-      <p><a href="#explore">Explore every station yourself →</a></p>
+    <div class="step" data-step="tradeoff"><div class="card" id="card-tradeoff"></div>
+      <p class="small"><a href="#explore">Explore every station and neighborhood yourself →</a></p>
     </div>
   </div>
 </section>
@@ -51,6 +52,7 @@
     <button type="button" data-m="bus" aria-pressed="false">Bus, by neighborhood</button>
     <button type="button" data-m="drive" aria-pressed="false">Driving, by neighborhood</button>
     <button type="button" data-m="cost" aria-pressed="false">Cost, by neighborhood</button>
+    <button type="button" data-m="time" aria-pressed="false">CTA minutes from your start</button>
   </div>
   <div class="exgrid">
     <div class="fig tall" id="exmap"></div>
