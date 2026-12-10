@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car or CTA?</title>
-<meta name="claude:search" content="A page-by-page data story about whether a newcomer to Chicago should buy a car or ride transit. Pick your start and destination on a big map, say how you travel, guess first, then flip through one page each on a misleading crime map, safety, time, money and a verdict, with Back and Next buttons. After the story, scroll down to explore the full map. Warm paper pages, a dark night map, CTA line colours.">
+<meta name="claude:search" content="A page-by-page data story about whether a newcomer to Chicago should buy a car or ride transit. Pick your start and destination on a big map, say how you travel, guess first, then flip through one page each on a misleading crime map, safety, time, money and a verdict, with Back and Next buttons. After the story, scroll down to explore the full map. Black background, white type, CTA line colours.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -40,38 +40,43 @@
     <div class="nav"><span></span><button class="btn" data-go="next">Check my trip →</button></div>
   </section>
 
-  <!-- 2. Your trip: the map is the page -->
+  <!-- 2. Your trip: the map IS the page (tall, on the left). Tap once for From, again for To; Reset starts over. -->
   <section class="page trip" id="trip" data-title="Your trip" data-mode="pick">
-    <p class="eyebrow">Your trip</p>
-    <h2>Where do you start, and where do you go?</h2>
     <div class="tripgrid">
       <div class="mapslot"></div>
       <div class="pickside">
-        <form id="addr-from-form" class="addr"><label for="addr-from">From</label>
-          <span class="row"><input id="addr-from" list="stationlist" autocomplete="off" placeholder="Address, L station or neighborhood"><button type="submit">Find</button></span></form>
-        <form id="addr-to-form" class="addr"><label for="addr-to">To</label>
+        <p class="eyebrow">Your trip</p>
+        <h2>Where do you start, and where do you go?</h2>
+        <p class="hint">Tap the map: <b class="from">first tap = From</b>, <b class="to">second tap = To</b>. Or type an address.</p>
+        <form id="addr-from-form" class="addr"><label for="addr-from"><i class="dot from"></i>From</label>
+          <span class="row"><input id="addr-from" list="stationlist" autocomplete="off" placeholder="Address, L station or area"><button type="submit">Find</button></span></form>
+        <form id="addr-to-form" class="addr"><label for="addr-to"><i class="dot to"></i>To</label>
           <span class="row"><input id="addr-to" list="arealist" autocomplete="off" placeholder="e.g. The Loop"><button type="submit">Find</button></span></form>
-        <div class="tapset" role="group" aria-label="The next tap on the map sets"><span>Next tap on the map sets:</span>
-          <button type="button" data-tap="start" aria-pressed="true">Start</button><button type="button" data-tap="dest" aria-pressed="false">Destination</button></div>
+        <button type="button" class="btn ghost reset" id="trip-reset">↺ Reset both</button>
         <p class="small" id="pickmsg" aria-live="polite"></p>
         <p class="tiny muted">Address search: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Nearest L station within a 15-minute walk, nearest bus stop and bus routes within 500 m (CTA GTFS, Nov 2026).</p>
         <datalist id="stationlist"></datalist>
         <datalist id="arealist"></datalist>
+        <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
       </div>
     </div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
   </section>
 
-  <!-- 3. About you: no map, just three questions -->
+  <!-- 3. About you: no map. Everything is a slider; main.js reads them (habits) and every page updates. -->
   <section class="page you" id="you" data-title="About you">
     <div class="body narrow">
       <p class="eyebrow">About you</p>
-      <h2>A few things the data can't guess.</h2>
-      <p class="lead">Every number in the story uses these. Change them any time.</p>
-      <fieldset class="habits"><legend class="sr">Your assumptions</legend>
+      <h2>Tell us how you'd travel, and what matters to you.</h2>
+      <p class="lead">You're new to Chicago and don't own a car yet. Every number in the story uses these.</p>
+      <fieldset class="habits"><legend>How you'd travel</legend>
         <label><span>Trips a week</span><input type="range" id="h-trips" min="2" max="14" step="2" value="10"><b id="h-trips-v">10</b></label>
-        <label><span>Hours parked each visit, if you drove</span><input type="range" id="h-hours" min="1" max="10" value="8"><b id="h-hours-v">8</b></label>
-        <label class="chk"><input type="checkbox" id="h-own"><span>I already own a car</span></label>
+        <label><span>Hours parked each time, if you drove</span><input type="range" id="h-hours" min="1" max="10" value="8"><b id="h-hours-v">8</b></label>
+      </fieldset>
+      <fieldset class="habits care"><legend>How much do you care about…</legend>
+        <label><span>Time</span><input type="range" id="c-time" min="0" max="10" value="5"><b id="c-time-v">5</b></label>
+        <label><span>Cost</span><input type="range" id="c-cost" min="0" max="10" value="5"><b id="c-cost-v">5</b></label>
+        <label><span>Safety</span><input type="range" id="c-safety" min="0" max="10" value="5"><b id="c-safety-v">5</b></label>
+        <p class="ends"><span>not at all</span><span>a lot</span></p>
       </fieldset>
     </div>
     <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
@@ -131,8 +136,9 @@
   <section class="page verdict" id="verdict" data-title="Verdict">
     <div class="body">
       <p class="eyebrow">Your verdict</p>
-      <div class="card" id="card-tradeoff"></div>
-      <p class="small muted">There's no single right answer: it depends on what your time is worth to you, whether you already own a car, and who bears the risk of the choice.</p>
+      <div class="card" id="card-verdict"></div>
+      <details class="more"><summary>The numbers behind it: what each hour driving saves costs you</summary><div class="card" id="card-tradeoff"></div></details>
+      <p class="small muted">There's no single right answer: it depends on what your time is worth to you, and who bears the risk of the choice.</p>
     </div>
     <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">One more thing →</button></div>
   </section>
