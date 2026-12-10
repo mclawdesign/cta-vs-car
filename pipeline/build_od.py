@@ -1,7 +1,7 @@
 """
 Trip times between Chicago's 77 community areas: CTA (walk + train/bus) vs car.
 
-Output: data/od_times.json, read by the site as a 77 x 77 lookup.
+Output: data-raw/od_times.json (build_cards.py copies it to data/od.json for the site), a 77 x 77 lookup.
   transit[i][j]  = median minutes from area ids[i] to area ids[j] on CTA, leaving at any
                    minute between 8 and 9 am on a weekday (so waiting at the stop is included)
   transit_lo/hi  = 25th / 75th percentile over that hour (lucky vs unlucky with the timetable)
@@ -117,6 +117,6 @@ out = {
         "origin_method": "Each area starts and ends at its population-weighted centre (2022 block groups), not at a specific address.",
     },
 }
-with open("data/od_times.json", "w") as f:
+with open("data-raw/od_times.json", "w") as f:
     json.dump(out, f, separators=(",", ":"))
-print("wrote data/od_times.json:", len(ids), "areas")
+print("wrote data-raw/od_times.json:", len(ids), "areas")
