@@ -58,6 +58,8 @@ let startPt = null, destPt = null;   // the exact points the user chose: {lonlat
 let destStation = null;              // the L station nearest the destination (used for "along the way" on the L)
 let nearBus = [];                    // bus routes within BUS_WALK metres of the start: [{id, name, m}]
 let busRoutes = null;                // data/bus_routes.json (pipeline/build_bus_routes.py)
+let busStops = null;                 // data/bus_stops.json: [[id, name, lon, lat, [routes]], ...] from CTA GTFS
+let nearStop = null, destStop = null; // the bus stop nearest the start / destination: {id, name, lonlat, routes, m}
 let along = null;                    // data/along.json: safety along the route (optional, from the storyline pipeline)
 let tapSets = "start";               // what the next tap on the story map sets: "start" or "dest"
 const guess = {risk: null, cost: null};   // the reader's guesses, asked before any data is shown (layer 2)
@@ -91,6 +93,12 @@ function nearestStation(lonlat) {
   stations.forEach((s) => { const d = metres(lonlat, s.lonlat); if (d < m) { m = d; best = s; } });
   return best ? {s: best, m} : null;
 }
+function nearestStop(lonlat) {
+  if (!busStops) return null;
+  let best = null, m = Infinity;
+  busStops.forEach((b) => { const d = metres(lonlat, [b[2], b[3]]); if (d < m) { m = d; best = b; } });
+  return best && m <= BUS_WALK ? {id: best[0], name: best[1], lonlat: [best[2], best[3]], routes: best[4], m} : null;
+}
 function busNear(lonlat) {
   if (!busRoutes) return [];
   return Object.entries(busRoutes).map(([id, r]) => ({id, name: r.name, m: metresToLine(lonlat, r.line)}))
@@ -112,6 +120,7 @@ function setStart(lonlat, text, station) {
   selected = station || (near && near.m <= STATION_WALK ? near.s : null);
   selArea = a;
   nearBus = busNear(lonlat);
+  nearStop = nearestStop(lonlat);
   store("cta-start", JSON.stringify({lonlat, label: text, station: station ? station.id : null}));
   document.getElementById("addr-from").value = station ? label(station) : text;
   setTap("dest");
@@ -125,6 +134,7 @@ function setDest(lonlat, text) {
   destArea = a;
   const near = nearestStation(lonlat);
   destStation = near && near.m <= STATION_WALK ? near.s : null;
+  destStop = nearestStop(lonlat);
   store("cta-end", JSON.stringify({lonlat, label: text}));
   document.getElementById("addr-to").value = text;
   pickMsg();
@@ -318,6 +328,10 @@ function drawMap(el, mode) {
     .attr("stroke", "#5fe3c8").attr("stroke-width", 2.5).attr("stroke-dasharray", "6 5").attr("pointer-events", "none");
   // pins: the exact start (white) and destination (teal) points
   const pins = [startPt && {p: startPt, c: "#fff"}, destPt && {p: destPt, c: "#5fe3c8"}].filter(Boolean);
+  // the nearest bus stop to the start: a small square in the bus colour
+  layer("stop").raise().selectAll("rect").data(nearStop && el === storyEl ? [nearStop] : []).join("rect").attr("pointer-events", "none")
+    .attr("x", (d) => proj(d.lonlat)[0] - 4).attr("y", (d) => proj(d.lonlat)[1] - 4).attr("width", 8).attr("height", 8)
+    .attr("fill", MODE.bus.color).attr("stroke", "#000");
   layer("pins").raise().selectAll("circle").data(pins).join("circle").attr("pointer-events", "none")
     .attr("cx", (d) => proj(d.p.lonlat)[0]).attr("cy", (d) => proj(d.p.lonlat)[1]).attr("r", 6)
     .attr("fill", "#000").attr("stroke", (d) => d.c).attr("stroke-width", 3);
@@ -394,7 +408,8 @@ function busPart(a) {
 function busList() {
   if (!nearBus.length) return "";
   const g = (id) => ghost && ghost.routes[id] ? `, ${per100(ghost.routes[id].ghost_pct)} of 100 buses never came` : "";
-  return `<p class="small"><b>Buses you can walk to:</b> ${nearBus.slice(0, 5).map((r) => `#${esc(r.id)} ${esc(r.name)} (${Math.round(r.m)} m${g(r.id)})`).join("; ")}.</p>`;
+  const stop = nearStop ? `<p class="small"><b>Your nearest stop:</b> ${esc(nearStop.name)}, ${Math.round(nearStop.m)} m away.</p>` : "";
+  return `${stop}<p class="small"><b>Buses you can walk to:</b> ${nearBus.slice(0, 5).map((r) => `#${esc(r.id)} ${esc(r.name)} (${Math.round(r.m)} m${g(r.id)})`).join("; ")}.</p>`;
 }
 
 // The car part of the safety card. The chip uses serious-injury-or-fatal crashes (enough events to compare);
@@ -793,7 +808,8 @@ function chooseDest(a) {
 function pickMsg() {
   if (!startPt) return msg(selected ? `${selected.name} is outside Chicago's community areas, so there's no trip to compare.` : "");
   const st = selected ? `Nearest L: ${selected.name}, ${Math.round(metres(startPt.lonlat, selected.lonlat) / 80)} min walk.` : "No L station within a 15-minute walk.";
-  const bus = nearBus.length ? ` Buses within ${BUS_WALK} m: ${nearBus.slice(0, 4).map((r) => "#" + r.id).join(", ")}.` : busRoutes ? " No bus route within a 6-minute walk." : "";
+  const bus = nearStop ? ` Nearest bus stop: ${nearStop.name}, ${Math.round(nearStop.m / 80)} min walk (${nearStop.routes.map((r) => "#" + r).join(", ") || "route unknown"}).`
+    : nearBus.length ? ` Buses within ${BUS_WALK} m: ${nearBus.slice(0, 4).map((r) => "#" + r.id).join(", ")}.` : busRoutes ? " No bus route within a 6-minute walk." : "";
   const ada = selected && !selected.ada ? ` ${selected.name} has no step-free (ADA) access.` : "";
   msg(`From ${startPt.label} (${selArea.name}). ${st}${bus}${ada} ` + (!destPt ? "Now pick where you're going." : `To ${destPt.label} (${destArea.name}). Scroll down.`));
 }
@@ -876,6 +892,8 @@ Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "
 // Bus route lines and "along the way" safety also load on their own, for the same reason
 d3.json("data/bus_routes.json").then((b) => { busRoutes = b; if (startPt) { nearBus = busNear(startPt.lonlat); pickMsg(); } if (areas.length) render(); })
   .catch((err) => console.warn("Bus routes not loaded:", err));
+d3.json("data/bus_stops.json").then((b) => { busStops = b; if (startPt) { nearStop = nearestStop(startPt.lonlat); pickMsg(); } if (destPt) destStop = nearestStop(destPt.lonlat); if (areas.length) render(); })
+  .catch((err) => console.warn("Bus stops not loaded:", err));
 d3.json("data/along.json").then((a) => { along = a; if (areas.length) render(); }).catch(() => {});   // not built yet is fine
 
 // Ghost-bus data loads on its own: optional, and it arrives a moment after the main data
