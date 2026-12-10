@@ -17,7 +17,7 @@
 
 <section class="hero band"><div class="wrap">
   <h1>Should you buy a car, or ride the L?</h1>
-  <p class="lead">Most advice about this choice is about someone else's commute. Pick your own trip, and every number below is about the places you actually go.</p>
+  <p class="lead">The map of Chicago's "most dangerous L stations" is mostly a map of its busiest ones. The cost of a car is mostly paid on days you don't drive it. Pick your own trip, and every number below is about the places you actually go, with what it means and where it comes from.</p>
 </div></section>
 
 <section id="story" class="story">
@@ -32,12 +32,24 @@
       <input id="dest" list="arealist" autocomplete="off" placeholder="e.g. The Loop">
       <datalist id="stationlist"></datalist>
       <datalist id="arealist"></datalist>
-      <p class="small muted" id="pickmsg"></p>
+      <p class="small muted" id="pickmsg" aria-live="polite"></p>
+      <fieldset class="habits"><legend class="small muted">Your assumptions: every card uses these</legend>
+        <label>Trips a week <input type="range" id="h-trips" min="2" max="14" step="2" value="10"> <b id="h-trips-v">10</b></label>
+        <label>Hours parked each visit <input type="range" id="h-hours" min="1" max="10" value="8"> <b id="h-hours-v">8</b></label>
+        <label class="chk"><input type="checkbox" id="h-own"> I already own a car</label>
+      </fieldset>
     </div>
     <div class="step" data-step="time"><div class="card" id="card-time"></div></div>
     <div class="step" data-step="cost"><div class="card" id="card-cost"></div></div>
+    <div class="step" data-step="count">
+      <h2>First, a map that lies</h2>
+      <p>This is the map you usually see: every dot sized by how many crimes were reported at an L station. Roosevelt, Jackson and State/Lake look like the most dangerous places in the city.</p>
+      <p>But they are also the busiest. Keep scrolling and the same reports are divided by how many people entered each station.</p>
+    </div>
     <div class="step" data-step="safety"><div class="card" id="card-safety"></div></div>
+    <div class="step" data-step="drive"><div class="card" id="card-safety-car"></div></div>
     <div class="step" data-step="tradeoff"><div class="card" id="card-tradeoff"></div>
+      <p class="small">There's no single right answer: it depends on what your time is worth to you, whether you already own a car, and who bears the risk of the choice. What this page tries to do is show each number with what it means. <a href="#method">Who this leaves out →</a></p>
       <p class="small"><a href="#explore">Explore every station and neighborhood yourself →</a></p>
     </div>
   </div>
@@ -47,11 +59,11 @@
   <h2>Explore the map</h2>
   <p class="muted">Every L station and neighborhood. Switch between per-rider and total to see how busy stations look more dangerous than they are. Grey stations had fewer than 10 incidents in the whole period and are not ranked. Tap a station or neighborhood to open its card.</p>
   <div class="toggle" role="radiogroup" aria-label="Size stations by">
-    <button type="button" data-m="rate" aria-pressed="true">L per 100,000 entries</button>
+    <button type="button" data-m="rate" aria-pressed="false">L per 100,000 entries</button>
     <button type="button" data-m="incidents" aria-pressed="false">Total incidents</button>
     <button type="button" data-m="bus" aria-pressed="false">Bus, by neighborhood</button>
     <button type="button" data-m="drive" aria-pressed="false">Driving, by neighborhood</button>
-    <button type="button" data-m="cost" aria-pressed="false">Cost, by neighborhood</button>
+    <button type="button" data-m="cost" aria-pressed="true">Cost, by neighborhood</button>
     <button type="button" data-m="time" aria-pressed="false">CTA minutes from your start</button>
   </div>
   <div class="exgrid">
@@ -61,6 +73,23 @@
 </div></section>
 
 <section id="method" class="band method"><div class="wrap col">
+  <h2>Who this leaves out</h2>
+  <ul class="small">
+    <li><b>Anyone not on a 9-to-5 commute.</b> Trip times are for weekday mornings, 8–9 am. Night-shift workers, weekend trips and carers making several stops aren't modeled.</li>
+    <li><b>Riders with disabilities.</b> A station being reachable doesn't mean it has an elevator; the start card says when it doesn't.</li>
+    <li><b>Harm that isn't reported.</b> Harassment is rarely reported; lines with more police report more. A report count measures policing and reporting as much as danger.</li>
+    <li><b>People without a choice.</b> "Car or CTA?" assumes you can afford either. In many neighborhoods a third of households have no car.</li>
+  </ul>
+  <h2>Our assumptions, and which way they lean</h2>
+  <table class="cmp ledger"><thead><tr><th>Assumption</th><th>Makes look better</th></tr></thead><tbody>
+    <tr><td>CTA times follow the timetable, not actual service (ghost buses)</td><td>CTA</td></tr>
+    <tr><td>One citywide congestion factor (×1.589) for every drive, even against rush-hour traffic</td><td>CTA</td></tr>
+    <tr><td>9 minutes to find parking everywhere, even in residential areas</td><td>CTA</td></tr>
+    <tr><td>Owning the car is spread over every trip</td><td>CTA</td></tr>
+    <tr><td>Parking downtown capped at a garage's daily maximum; free side streets counted as a possibility elsewhere</td><td>Car</td></tr>
+    <tr><td>Walking from the parked car isn't counted</td><td>Car</td></tr>
+    <tr><td>AAA national costs, without Chicago's higher insurance or city sticker</td><td>Car</td></tr>
+  </tbody></table>
   <h2>What these numbers are</h2>
   <div id="methodtext" class="small muted"></div>
 </div></section>
