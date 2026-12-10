@@ -615,9 +615,10 @@ function modeRisk() {
   // Car: serious crashes along the drive, or per mile driven by people who live where you start
   const key = selArea && destArea ? `${selArea.id}-${destArea.id}` : null;
   const cr = along && along.car && key ? along.car[key] : null;
-  if (cr && cr.per_mile_yr != null) {
-    out.car = {mine: cr.per_mile_yr, vals: Object.values(along.car).map((r) => r.per_mile_yr), unit: " a year per mile of road",
-               where: `serious crashes on the roads you'd drive (${d3.format(".1f")(cr.miles)} miles)`, lo: "fewer than most drives", hi: "more than most drives"};
+  // per 100 million miles driven on the roads of this route (like per entry / per ride for the CTA rows)
+  if (cr && cr.per_100m_vmt != null) {
+    out.car = {mine: cr.per_100m_vmt, vals: Object.values(along.car).map((r) => r.per_100m_vmt), unit: " per 100M miles",
+               where: `serious crashes along the roads you'd drive (${d3.format(".1f")(cr.miles)} miles), per mile driven`, lo: "fewer than most drives", hi: "more than most drives"};
   } else if (selArea && selArea.driving.city_percentile != null) {
     out.car = {mine: selArea.driving.per_100m_vmt, vals: areas.map((a) => a.driving.city_percentile != null ? a.driving.per_100m_vmt : null),
                unit: " per 100M miles", where: `serious crashes per mile driven by people in ${esc(selArea.name)}`, lo: "fewer than most areas", hi: "more than most areas"};
