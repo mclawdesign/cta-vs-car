@@ -4,3 +4,4 @@ src/.observablehq/cache/
 .DS_Store
 *.csv.zip
 Crimes_-_2001_to_Present*.csv
+__pycache__/
