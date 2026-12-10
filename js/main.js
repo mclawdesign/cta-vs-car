@@ -36,13 +36,17 @@ const habits = {trips: 10, ownCar: false, parkHours: 8};
 // Downtown all-day parking: nobody feeds a meter for 8 hours, they use a garage. Parksy (Nov 2026) puts
 // Loop garage daily maximums at about $15-$30, so a day's parking downtown is capped at that range.
 const GARAGE_DAY = {lo: 15, hi: 30, source: "Loop garage daily maximums $15–$30 (Parksy, Nov 2026, parksy.com/costs/us/il/the-loop)"};
+// Outside downtown a garage is also the most anyone pays for a day: SpotHero's average commuter price is
+// $9-$15 near Wicker Park and $12-$17 near Lincoln Park (Dec 2026), so a neighborhood day is capped at $17.
+// The low end stays $0 because free side streets are common there.
+const GARAGE_DAY_NBHD = {hi: 17, source: "SpotHero average commuter parking, Wicker Park $9–$15, Lincoln Park $12–$17 (Dec 2026)"};
 // parkingPerVisit(): a low-high range for one visit, from the destination's meter zone and the hours parked
 function parkingPerVisit(park, hours) {
   if (!park) return {lo: 0, hi: 0, mid: 0};
   const meter = park.meter_usd_hr * hours;
   const downtown = !park.free_side_streets_likely;            // Loop, Near North, Near West meter zones
   const lo = downtown ? Math.min(meter, GARAGE_DAY.lo) : 0;    // neighborhoods: free side streets are common
-  const hi = downtown ? Math.min(meter, GARAGE_DAY.hi) : meter;
+  const hi = Math.min(meter, downtown ? GARAGE_DAY.hi : GARAGE_DAY_NBHD.hi);
   return {lo, hi, mid: (lo + hi) / 2, downtown};
 }
 
@@ -276,8 +280,8 @@ function costCard(a) {
       : `Most of it, ${pct(ownShare)}, is owning the car (payments, insurance, registration), which you pay even on days you don't drive. ${W.park > W.run ? `Parking at ${esc(destArea.name)} costs more than the fuel.` : ""}`)}
     <div class="bars">${[["Owning the car", W.own], ["Fuel and upkeep", W.run], ["Parking", W.park], ["CTA (capped at a 7-day pass)", W.cta, "transit"]]
       .map(([t, v, k]) => `<div class="bar"><span class="t">${t}</span><span class="track"><span class="fill ${k ? "ctac" : "carc"}" style="width:${(v / Math.max(W.car, W.cta) * 100).toFixed(1)}%;display:block"></span></span><span class="n">${usd(v)}</span></div>`).join("")}</div>
-    <p class="small muted">Assumes ${W.n} trips a week and ${habits.parkHours} h parked per visit. ${habits.ownCar ? "You said you already own a car, so owning it isn't counted." : `Owning = AAA 2026 new-car fixed costs (${usd(P.ownership_subtotal)}/yr) spread over 52 weeks.`}
-      Parking at ${esc(destArea.name)}: ${usd2(W.pv.lo)}–${usd2(W.pv.hi)} a visit for ${habits.parkHours} h (${W.pv.downtown ? `meters at ${usd2(W.T.park.meter_usd_hr)}/hr, capped at a garage's daily maximum. ${esc(GARAGE_DAY.source)}` : `free side street up to a ${usd2(W.T.park ? W.T.park.meter_usd_hr : 0)}/hr meter`}); the middle of that range is used.</p>`
+    <p class="small muted">Assumes ${W.n} trips a week and ${habits.parkHours} h parked per visit. ${habits.ownCar ? "You said you already own a car, so owning it isn't counted." : `Owning = ${usd(P.ownership_chicago || P.ownership_subtotal)}/yr spread over 52 weeks: AAA 2026 new-car fixed costs, with Chicago's average full-coverage insurance (${usd(P.insurance_full_coverage_chicago)}/yr, NerdWallet Dec 2026, for a 35-year-old with a clean record; newcomers with no US driving history usually pay more) and the ${usd2(P.city_sticker_passenger)} city sticker.`}
+      Parking at ${esc(destArea.name)}: ${usd2(W.pv.lo)}–${usd2(W.pv.hi)} a visit for ${habits.parkHours} h (${W.pv.downtown ? `meters at ${usd2(W.T.park.meter_usd_hr)}/hr, capped at a garage's daily maximum. ${esc(GARAGE_DAY.source)}` : `free side street up to a ${usd2(W.T.park ? W.T.park.meter_usd_hr : 0)}/hr meter, capped at a neighborhood garage's day rate. ${esc(GARAGE_DAY_NBHD.source)}`}); the middle of that range is used.</p>`
     : `<p class="big">Pick a start and destination to price your trip</p>`;
   if (!a || !a.cost) return head + top + passVsCar();
   const c = a.cost, m = meta.cost_median || {};
@@ -293,13 +297,15 @@ function costCard(a) {
 function passVsCar() {
   const p = meta.prices || {};
   if (!p.pass_30day_full || !p.total_annual_cost) return "";
-  const rows = [["CTA 30-day pass × 12", p.pass_30day_x12 || p.pass_30day_full * 12, "transit"], ["New car, average (AAA)", p.total_annual_cost, ""]];
+  // a new car in Chicago: AAA's yearly cost with Chicago insurance and city sticker in place of AAA's national insurance
+  const carYr = p.ownership_chicago && p.operating_subtotal ? p.ownership_chicago + p.operating_subtotal : p.total_annual_cost;
+  const rows = [["CTA 30-day pass × 12", p.pass_30day_x12 || p.pass_30day_full * 12, "transit"], ["New car in Chicago", carYr, ""]];
   const max = d3.max(rows, (r) => r[1]);
   return `<hr><h3>Car or pass, a year</h3>
     <div class="bars">${rows.map(([t, v, k]) => `<div class="bar"><span class="t">${t}</span>
       <span class="track"><span class="fill ${k ? "ctac" : "carc"}" style="width:${(v / max * 100).toFixed(1)}%;display:block"></span></span>
       <span class="n">${usd(v)}</span></div>`).join("")}</div>
-    <p>A ${usd(p.pass_30day_full)} pass rides the L and buses without limit. Paying per ride, it's ${d3.format("$.2f")(p.L_train_full)} on the L and ${d3.format("$.2f")(p.bus_full)} on the bus. A new car costs about <b>${d3.format(".0f")(p.total_annual_cost / (p.pass_30day_x12 || 900))} times</b> a year of passes, before parking.</p>
+    <p>A ${usd(p.pass_30day_full)} pass rides the L and buses without limit. Paying per ride, it's ${d3.format("$.2f")(p.L_train_full)} on the L and ${d3.format("$.2f")(p.bus_full)} on the bus. A new car costs about <b>${d3.format(".0f")(carYr / (p.pass_30day_x12 || 900))} times</b> a year of passes, before parking.</p>
     <p class="small muted">${esc(meta.prices_source || "")}</p>`;
 }
 
@@ -333,7 +339,8 @@ function trip() {
 function week() {
   const T = trip(); if (!T || T.transit == null || T.car == null) return null;
   const P = meta.prices || {}, n = habits.trips;
-  const own = habits.ownCar ? 0 : (P.ownership_subtotal || 0) / 52;
+  // owning: AAA's fixed costs with Chicago's insurance and city sticker (pipeline: ownership_chicago)
+  const own = habits.ownCar ? 0 : (P.ownership_chicago || P.ownership_subtotal || 0) / 52;
   const run = (T.carRun || 0) * n;
   const pv = parkingPerVisit(T.park, habits.parkHours);
   const park = pv.mid * (n / 2);                             // you park once per round trip (middle of the range)

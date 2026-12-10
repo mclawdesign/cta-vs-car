@@ -10,7 +10,7 @@ Output : data/stations.json  (one record per L station, keyed by MAP_ID)
 Run from the project root:
   python3 pipeline/build_cards.py [path/to/ridership.csv]
 """
-import csv, json, math, sys, collections
+import csv, json, math, re, sys, collections
 from datetime import date, datetime
 
 SNAP_M = 250            # platform/station incidents within this distance snap to a station
@@ -223,7 +223,9 @@ def main():
     prices = {}
     try:
         with open("data-raw/costs.csv", newline="") as f:
-            prices = {r["item"]: float(r["value"]) for r in csv.DictReader(f) if r["value"]}
+            # ranges like "9-15" are notes for people, not numbers, so they are skipped here
+            prices = {r["item"]: float(r["value"]) for r in csv.DictReader(f)
+                      if re.fullmatch(r"[0-9.]+", r["value"] or "")}
     except FileNotFoundError:
         pass
 
@@ -241,8 +243,10 @@ def main():
         "cost_median": cost_median,
         "prices": {k: prices.get(k) for k in ("total_annual_cost", "ownership_subtotal", "operating_subtotal",
                                               "pass_30day_full", "pass_30day_x12", "L_train_full", "bus_full",
-                                              "fuel_per_mile", "maintenance_repair_tires_per_mile", "pass_7day")},
-        "prices_source": "AAA Your Driving Costs 2026 (new car, national average, 15,000 mi/yr, parking not included); CTA fares page, 2026 (no fare change in 2026).",
+                                              "fuel_per_mile", "maintenance_repair_tires_per_mile", "pass_7day",
+                                              "insurance_full_coverage", "insurance_full_coverage_chicago",
+                                              "city_sticker_passenger", "ownership_chicago")},
+        "prices_source": "AAA Your Driving Costs 2026 (new car, 15,000 mi/yr, parking not included), with AAA's national insurance swapped for Chicago's average full-coverage premium (NerdWallet, Dec 2026) plus the Chicago City Sticker ($105.18, City Clerk 2026); CTA fares page, 2026 (no fare change in 2026).",
         "cost_method": "CNT Housing + Transportation (H+T) Index 2022: modeled yearly costs for the Chicago region's typical household living in each block group, averaged over the community area by households. A model of typical costs, not what residents actually spend.",
         "area_driving_median": sorted(drv)[len(drv) // 2] if drv else None,
         # whole city: all traffic deaths in areas / all resident miles, against the US rate
