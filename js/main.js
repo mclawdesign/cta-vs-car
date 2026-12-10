@@ -3,7 +3,7 @@
 //   2. drawMap(): draw community areas, L lines and stations with D3 (same function for the story map and the explore map)
 //   3. cards: turn ONE station record and ONE area record into card HTML
 //   4. choose(): what happens when the user picks a station or a neighbourhood
-//   5. Scrollama: when a .step scrolls into view, change storyMode and redraw the map for that card
+//   5. setup: load data, wire the controls; js/pages.js calls setStoryMode() when a page with a map opens
 // The whole file is wrapped in { } so its variables don't leak into the page.
 {
 // CTA line colours, brightened a little so they read on black. Stations use names, the line map uses legend codes.
@@ -640,7 +640,7 @@ function safetyCard() {
   // the reveal: which mode sits highest against the rest of Chicago (not "which is more dangerous": units differ)
   const worst = keys.length ? keys.reduce((a, b) => (R[b].p > R[a].p ? b : a)) : null;
   // "stands out" = in the top third of Chicago; otherwise we say none does, rather than crown a "worst" that is typical
-  const reveal = !guess.risk ? `<p class="small muted">Make your guess in the step above first, then come back.</p>`
+  const reveal = !guess.risk ? `<p class="small muted">Make your guess on the Guess first page, then come back.</p>`
     : `<p class="why"><b>You guessed</b> ${MODE[guess.risk].the} would be riskiest. ${
       !worst ? "" : R[worst].p >= 0.67 ? `On this trip, ${MODE[worst].the} stands out: it is higher than ${Math.round(R[worst].p * 100)}% of Chicago.`
         : `On this trip none of the three stands out: each is at or below what's typical for Chicago.`}
@@ -698,7 +698,7 @@ function guessCard() {
     <div class="gopts">${btn("risk", "l", "The L")}${btn("risk", "bus", "The bus")}${btn("risk", "car", "Driving")}</div>
     <p>And one car trip, counting what it costs to own, run and park the car: how many CTA fares is that?</p>
     <div class="gopts">${[2, 5, 10, 20].map((n) => btn("cost", n, `${n}×`)).join("")}</div>
-    <p class="small muted">${guess.risk && guess.cost ? "Got it. Keep scrolling: each answer comes with the data." : "Tap one answer in each row."}</p>`;
+    <p class="small muted">${guess.risk && guess.cost ? "Got it. Press Show me: each answer comes with the data." : "Tap one answer in each row."}</p>`;
 }
 
 /* ---------- ghost buses: scheduled bus trips that never showed up (2024 snapshot) ---------- */
@@ -816,11 +816,18 @@ function pickMsg() {
   const bus = nearStop ? ` Nearest bus stop: ${nearStop.name}, ${Math.round(nearStop.m / 80)} min walk (${nearStop.routes.map((r) => "#" + r).join(", ") || "route unknown"}).`
     : nearBus.length ? ` Buses within ${BUS_WALK} m: ${nearBus.slice(0, 4).map((r) => "#" + r.id).join(", ")}.` : busRoutes ? " No bus route within a 6-minute walk." : "";
   const ada = selected && !selected.ada ? ` ${selected.name} has no step-free (ADA) access.` : "";
-  msg(`From ${startPt.label} (${selArea.name}). ${st}${bus}${ada} ` + (!destPt ? "Now pick where you're going." : `To ${destPt.label} (${destArea.name}). Scroll down.`));
+  msg(`From ${startPt.label} (${selArea.name}). ${st}${bus}${ada} ` + (!destPt ? "Now pick where you're going." : `To ${destPt.label} (${destArea.name}). Press Next.`));
 }
 
 /* ---------- setup ---------- */
 const storyEl = document.getElementById("storymap"), exEl = document.getElementById("exmap");
+
+// setStoryMode(mode): js/pages.js calls this when a page with a map opens ("pick", "count", "safety-cta")
+window.setStoryMode = (mode) => {
+  storyMode = mode;
+  document.getElementById("maplabel").textContent = MAPTEXT[mode] || "";
+  drawMap(storyEl, storyMode);   // does nothing until the data has loaded
+};
 
 // od.json is optional: if it is missing the rest of the site still works and the Time card says so
 Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "lines_geo.json"].map((f) => d3.json("data/" + f)),
@@ -878,17 +885,9 @@ Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "
   if (e0 && e0.lonlat) setDest(e0.lonlat, e0.label); else if (oldDest) chooseDest(oldDest);
   render();
 
-  // Scrollama watches each .step; when one crosses 55% of the screen height, onStepEnter fires
-  // and we read its data-step attribute (pick / cost / time / safety / tradeoff)
-  const scroller = scrollama();
-  scroller.setup({step: ".step", offset: 0.55}).onStepEnter(({element}) => {
-    document.querySelectorAll(".step").forEach((x) => x.classList.toggle("on", x === element));
-    storyMode = element.dataset.step;
-    document.getElementById("maplabel").textContent = MAPTEXT[storyMode];
-    drawMap(storyEl, storyMode);
-  });
-  // Redraw both maps whenever their box changes size (window resize, phone rotation)
-  const ro = new ResizeObserver(() => { drawMap(storyEl, storyMode); drawMap(exEl, exMode); scroller.resize(); });
+  // Redraw both maps whenever their box changes size (window resize, phone rotation,
+  // or the story map being moved onto a page by pages.js and going from 0 to visible)
+  const ro = new ResizeObserver(() => { drawMap(storyEl, storyMode); drawMap(exEl, exMode); });
   ro.observe(storyEl); ro.observe(exEl);
 }).catch((err) => {
   document.getElementById("maplabel").textContent = "Could not load data: " + err.message + ". Open the site through a web server, not as a file.";

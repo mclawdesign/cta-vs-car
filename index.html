@@ -4,69 +4,165 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car or CTA?</title>
-<meta name="claude:search" content="A scrolling data story about whether to buy a car or ride Chicago transit. Type an address or tap the map for your start and destination, guess first, then read cards comparing the L, the bus and driving on safety, time and cost beside a sticky map of community areas, L lines and stations, and explore the full map at the end. Black background, white type, CTA line colours.">
+<meta name="claude:search" content="A page-by-page data story about whether a newcomer to Chicago should buy a car or ride transit. Pick your start and destination on a big map, say how you travel, guess first, then flip through one page each on a misleading crime map, safety, time, money and a verdict, with Back and Next buttons. After the story, scroll down to explore the full map. Warm paper pages, a dark night map, CTA line colours.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<!--
+  HOW THIS PAGE IS BUILT
+  The story is a "deck": ten <section class="page"> elements, one shown at a time (js/pages.js).
+  Each page has data-mode: when a page with a .mapslot opens, pages.js moves the one story map (#mapwrap) into it
+  and tells main.js which map to draw. Pages without a .mapslot have no map.
+  main.js fills the cards (#guess, #card-safety-sum, #card-time ...) and never needs to know about pages.
+  Below the deck: the explore map and the method, as one ordinary scrolling page.
+-->
 <header class="top"><div class="wrap">
-  <span class="brand">Car or CTA?</span>
-  <nav><a href="#story">The story</a><a href="#explore">Explore the map</a><a href="#method">Method</a></nav>
+  <a class="brand" href="#cover">Car or CTA?</a>
+  <nav class="dash" id="dash" aria-label="Story pages"></nav>
 </div></header>
 
-<section class="hero band"><div class="wrap">
-  <h1>Should you buy a car, or ride the L?</h1>
-  <p class="lead">The map of Chicago's "most dangerous L stations" is mostly a map of its busiest ones. The cost of a car is mostly paid on days you don't drive it. Pick your own trip, and every number below is about the places you actually go, with what it means and where it comes from.</p>
-</div></section>
+<main class="wrap deck" id="deck">
 
-<section id="story" class="story">
-  <div class="sticky"><div class="fig" id="storymap"></div><p class="maplabel" id="maplabel"></p></div>
-  <div class="steps">
-    <div class="step" data-step="pick">
-      <h2>Pick a trip you actually make</h2>
-      <p>Where do you start, and where are you going? Type an address, or tap the map: the first tap is your start, the next is your destination.</p>
-      <form id="addr-from-form" class="addr"><label for="addr-from" class="small muted">From: an address, L station or neighborhood</label>
-        <span class="row"><input id="addr-from" list="stationlist" autocomplete="off" placeholder="e.g. 1200 W Harrison St, or Logan Square"><button type="submit">Find</button></span></form>
-      <form id="addr-to-form" class="addr"><label for="addr-to" class="small muted">To: an address or neighborhood</label>
-        <span class="row"><input id="addr-to" list="arealist" autocomplete="off" placeholder="e.g. The Loop"><button type="submit">Find</button></span></form>
-      <div class="tapset" role="group" aria-label="The next tap on the map sets"><span class="small muted">Next map tap sets:</span>
-        <button type="button" data-tap="start" aria-pressed="true">Start</button><button type="button" data-tap="dest" aria-pressed="false">Destination</button></div>
-      <p class="small muted" id="pickmsg" aria-live="polite"></p>
-      <p class="small muted">Address search: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. We find the nearest L station (within a 15-minute walk), the nearest bus stop and every bus route within 500 m (CTA GTFS, Nov 2026).</p>
-      <datalist id="stationlist"></datalist>
-      <datalist id="arealist"></datalist>
-      <fieldset class="habits"><legend class="small muted">Your assumptions: every card uses these</legend>
-        <label>Trips a week <input type="range" id="h-trips" min="2" max="14" step="2" value="10"> <b id="h-trips-v">10</b></label>
-        <label>Hours parked each visit <input type="range" id="h-hours" min="1" max="10" value="8"> <b id="h-hours-v">8</b></label>
-        <label class="chk"><input type="checkbox" id="h-own"> I already own a car</label>
+  <!-- 1. Cover: the claim we test -->
+  <section class="page cover" id="cover" data-title="Cover">
+    <div class="body">
+      <p class="eyebrow">A Chicago reality check for newcomers</p>
+      <h1>You <s>need</s> a car in Chicago.</h1>
+      <p class="lead">Everyone says it. We checked it against city data, one trip at a time: yours.</p>
+      <div class="myths">
+        <div><b>"The L isn't safe."</b>The busiest stations look most dangerous, because they are the busiest.</div>
+        <div><b>"Driving saves money."</b>Most of a car's cost is paid on days you don't drive it.</div>
+        <div><b>"Transit is too slow."</b>Sometimes. It depends on the trip.</div>
+      </div>
+    </div>
+    <div class="nav"><span></span><button class="btn" data-go="next">Check my trip →</button></div>
+  </section>
+
+  <!-- 2. Your trip: the map is the page -->
+  <section class="page trip" id="trip" data-title="Your trip" data-mode="pick">
+    <p class="eyebrow">Your trip</p>
+    <h2>Where do you start, and where do you go?</h2>
+    <div class="tripgrid">
+      <div class="mapslot"></div>
+      <div class="pickside">
+        <form id="addr-from-form" class="addr"><label for="addr-from">From</label>
+          <span class="row"><input id="addr-from" list="stationlist" autocomplete="off" placeholder="Address, L station or neighborhood"><button type="submit">Find</button></span></form>
+        <form id="addr-to-form" class="addr"><label for="addr-to">To</label>
+          <span class="row"><input id="addr-to" list="arealist" autocomplete="off" placeholder="e.g. The Loop"><button type="submit">Find</button></span></form>
+        <div class="tapset" role="group" aria-label="The next tap on the map sets"><span>Next tap on the map sets:</span>
+          <button type="button" data-tap="start" aria-pressed="true">Start</button><button type="button" data-tap="dest" aria-pressed="false">Destination</button></div>
+        <p class="small" id="pickmsg" aria-live="polite"></p>
+        <p class="tiny muted">Address search: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Nearest L station within a 15-minute walk, nearest bus stop and bus routes within 500 m (CTA GTFS, Nov 2026).</p>
+        <datalist id="stationlist"></datalist>
+        <datalist id="arealist"></datalist>
+      </div>
+    </div>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
+  </section>
+
+  <!-- 3. About you: no map, just three questions -->
+  <section class="page you" id="you" data-title="About you">
+    <div class="body narrow">
+      <p class="eyebrow">About you</p>
+      <h2>A few things the data can't guess.</h2>
+      <p class="lead">Every number in the story uses these. Change them any time.</p>
+      <fieldset class="habits"><legend class="sr">Your assumptions</legend>
+        <label><span>Trips a week</span><input type="range" id="h-trips" min="2" max="14" step="2" value="10"><b id="h-trips-v">10</b></label>
+        <label><span>Hours parked each visit, if you drove</span><input type="range" id="h-hours" min="1" max="10" value="8"><b id="h-hours-v">8</b></label>
+        <label class="chk"><input type="checkbox" id="h-own"><span>I already own a car</span></label>
       </fieldset>
     </div>
-    <div class="step" data-step="guess"><div id="guess"></div></div>
-    <div class="step" data-step="count">
-      <h2>First, a map that lies</h2>
-      <p>This is the map you usually see: every dot sized by how many crimes were reported at an L station. Roosevelt, Jackson and State/Lake look like the most dangerous places in the city.</p>
-      <p>But they are also the busiest. Keep scrolling and the same reports are divided by how many people entered each station.</p>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
+  </section>
+
+  <!-- 4. Guess first: the reader commits before seeing data (guessCard in main.js) -->
+  <section class="page guesspage" id="guess-first" data-title="Guess first">
+    <div class="body"><p class="eyebrow">Before any numbers</p><div id="guess"></div></div>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Show me →</button></div>
+  </section>
+
+  <!-- 5. The map that lies: counts vs rates. The only dark page. -->
+  <section class="page dark lie" id="lie" data-title="The map that lies" data-mode="count">
+    <div class="liegrid">
+      <div>
+        <p class="eyebrow">A map you've probably seen</p>
+        <h2>The "most dangerous" L stations are mostly the busiest ones.</h2>
+        <p class="lead">Size every station by the crimes reported there, and Roosevelt, Jackson and State/Lake look like the worst places in the city. Now divide by how many people walked through each one.</p>
+        <div class="switch" role="radiogroup" aria-label="Size stations by">
+          <button type="button" role="radio" aria-checked="true" data-mode="count">Total reports</button>
+          <button type="button" role="radio" aria-checked="false" data-mode="safety-cta">Per 100,000 riders</button>
+        </div>
+      </div>
+      <div class="mapslot"></div>
     </div>
-    <div class="step" data-step="safety"><div class="card" id="card-safety-sum"></div></div>
-    <div class="step" data-step="safety-cta"><div class="card" id="card-safety"></div></div>
-    <div class="step" data-step="drive"><div class="card" id="card-safety-car"></div></div>
-    <div class="step" data-step="time">
-      <h2>What driving saves you, and what it costs</h2>
-      <p>Safety is the part most people get wrong. Time and money are the part they already know: driving is usually faster, the CTA is usually cheaper. Here is by how much, for your trip.</p>
-      <div class="card" id="card-time"></div></div>
-    <div class="step" data-step="cost"><div class="card" id="card-cost"></div></div>
-    <div class="step" data-step="tradeoff"><div class="card" id="card-tradeoff"></div>
-      <p class="small">There's no single right answer: it depends on what your time is worth to you, whether you already own a car, and who bears the risk of the choice. What this page tries to do is show each number with what it means. <a href="#method">Who this leaves out →</a></p>
-      <p class="small"><a href="#explore">Explore every station and neighborhood yourself →</a></p>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Now, your trip →</button></div>
+  </section>
+
+  <!-- 6. Safety for your trip: L / bus / car strips; station and driving detail folded away -->
+  <section class="page safety" id="safety" data-title="Safety">
+    <div class="body">
+      <p class="eyebrow">Safety, for your trip</p>
+      <div class="card" id="card-safety-sum"></div>
+      <details class="more"><summary>Your L station and bus stop, in detail</summary><div class="card" id="card-safety"></div></details>
+      <details class="more"><summary>Driving where you live, in detail</summary><div class="card" id="card-safety-car"></div></details>
     </div>
-  </div>
-</section>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Time →</button></div>
+  </section>
+
+  <!-- 7. Time -->
+  <section class="page time" id="time" data-title="Time">
+    <div class="body">
+      <p class="eyebrow">Time</p>
+      <p class="lead">Safety is what most people get wrong. Time and money they already know: driving is usually faster, the CTA usually cheaper. Here is by how much.</p>
+      <div class="card" id="card-time"></div>
+    </div>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Money →</button></div>
+  </section>
+
+  <!-- 8. Money -->
+  <section class="page money" id="money" data-title="Money">
+    <div class="body"><p class="eyebrow">Money</p><div class="card" id="card-cost"></div></div>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">So? →</button></div>
+  </section>
+
+  <!-- 9. Verdict: the trade-off -->
+  <section class="page verdict" id="verdict" data-title="Verdict">
+    <div class="body">
+      <p class="eyebrow">Your verdict</p>
+      <div class="card" id="card-tradeoff"></div>
+      <p class="small muted">There's no single right answer: it depends on what your time is worth to you, whether you already own a car, and who bears the risk of the choice.</p>
+    </div>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">One more thing →</button></div>
+  </section>
+
+  <!-- 10. Who this leaves out (data feminism) -->
+  <section class="page leftout" id="left-out" data-title="Who this leaves out">
+    <div class="body narrow">
+      <p class="eyebrow">Before you trust this</p>
+      <h2>What the data can't see.</h2>
+      <ul class="dashed">
+        <li><b>Harm that isn't reported.</b> Harassment is rarely reported, and lines with more police report more. A count of reports measures policing and reporting as much as danger.</li>
+        <li><b>Anyone not on a 9-to-5 commute.</b> Trip times are for weekday mornings, 8–9 am. Night shifts, weekend trips and carers making several stops aren't modeled.</li>
+        <li><b>Riders with disabilities.</b> A station being reachable doesn't mean it has an elevator; the trip page says when it doesn't.</li>
+        <li><b>People without a choice.</b> "Car or CTA?" assumes you can afford either. In many neighborhoods a third of households have no car.</li>
+      </ul>
+      <p class="small"><a href="#method">Every assumption, and which way it leans ↓</a></p>
+    </div>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><a class="btn" href="#explore">Explore the map ↓</a></div>
+  </section>
+
+  <p class="downhint"><a href="#explore">After the story: explore every station and neighborhood ↓</a></p>
+</main>
+
+<!-- The one story map. pages.js moves it into the .mapslot of the page on screen. -->
+<div id="mapwrap" class="mapwrap" hidden><div class="fig" id="storymap"></div><p class="maplabel" id="maplabel"></p></div>
 
 <section id="explore" class="band explore"><div class="wrap">
   <h2>Explore the map</h2>
   <p class="muted">Every L station and neighborhood. Switch between per-rider and total to see how busy stations look more dangerous than they are. Grey stations had fewer than 10 incidents in the whole period and are not ranked. Tap a station or neighborhood to open its card.</p>
-  <div class="toggle" role="radiogroup" aria-label="Size stations by">
+  <div class="toggle" role="radiogroup" aria-label="Show on the map">
     <button type="button" data-m="rate" aria-pressed="false">L per 100,000 entries</button>
     <button type="button" data-m="incidents" aria-pressed="false">Total incidents</button>
     <button type="button" data-m="bus" aria-pressed="false">Bus, by neighborhood</button>
@@ -76,19 +172,12 @@
     <button type="button" data-m="ghost" aria-pressed="false">Ghost buses, by neighborhood</button>
   </div>
   <div class="exgrid">
-    <div class="fig tall" id="exmap"></div>
+    <div class="night"><div class="fig tall" id="exmap"></div></div>
     <div class="card" id="excard"><p class="muted">Tap a station.</p></div>
   </div>
 </div></section>
 
 <section id="method" class="band method"><div class="wrap col">
-  <h2>Who this leaves out</h2>
-  <ul class="small">
-    <li><b>Anyone not on a 9-to-5 commute.</b> Trip times are for weekday mornings, 8–9 am. Night-shift workers, weekend trips and carers making several stops aren't modeled.</li>
-    <li><b>Riders with disabilities.</b> A station being reachable doesn't mean it has an elevator; the start card says when it doesn't.</li>
-    <li><b>Harm that isn't reported.</b> Harassment is rarely reported; lines with more police report more. A report count measures policing and reporting as much as danger.</li>
-    <li><b>People without a choice.</b> "Car or CTA?" assumes you can afford either. In many neighborhoods a third of households have no car.</li>
-  </ul>
   <h2>Our assumptions, and which way they lean</h2>
   <table class="cmp ledger"><thead><tr><th>Assumption</th><th>Makes look better</th></tr></thead><tbody>
     <tr><td>CTA times follow the timetable, not actual service. We show how often buses never came (about 6 in 100 citywide, more in some neighborhoods), but that is a 2024 snapshot and isn't added into the minutes</td><td>CTA</td></tr>
@@ -102,10 +191,11 @@
   </tbody></table>
   <h2>What these numbers are</h2>
   <div id="methodtext" class="small muted"></div>
+  <p class="small"><a href="#cover">↑ Back to the start of the story</a></p>
 </div></section>
 
 <script src="js/vendor/d3.min.js"></script>
-<script src="js/vendor/scrollama.min.js"></script>
 <script src="js/main.js"></script>
+<script src="js/pages.js"></script>
 </body>
 </html>
