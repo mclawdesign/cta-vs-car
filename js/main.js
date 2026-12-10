@@ -611,7 +611,8 @@ Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "
 }).catch((err) => {
   document.getElementById("maplabel").textContent = "Could not load data: " + err.message + ". Open the site through a web server, not as a file.";
 });
-}
 
 // Ghost-bus data loads on its own: optional, and it arrives a moment after the main data
-d3.json("data/ghost_buses.json").then((g) => { ghost = g; if (areas.length) render(); }).catch(() => {});
+d3.json("data/ghost_buses.json").then((g) => { ghost = g; if (areas.length) render(); })
+  .catch((err) => console.warn("Ghost-bus data not loaded:", err));
+}
