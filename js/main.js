@@ -53,6 +53,146 @@ function parkingPerVisit(park, hours) {
 function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 
+/* ---------- points: an address or a tap on the map -> nearest L station, nearby buses, neighborhood ---------- */
+let startPt = null, destPt = null;   // the exact points the user chose: {lonlat: [lon, lat], label}
+let destStation = null;              // the L station nearest the destination (used for "along the way" on the L)
+let nearBus = [];                    // bus routes within BUS_WALK metres of the start: [{id, name, m}]
+let busRoutes = null;                // data/bus_routes.json (pipeline/build_bus_routes.py)
+let along = null;                    // data/along.json: safety along the route (optional, from the storyline pipeline)
+let tapSets = "start";               // what the next tap on the story map sets: "start" or "dest"
+const guess = {risk: null, cost: null};   // the reader's guesses, asked before any data is shown (layer 2)
+const STATION_WALK = 1200;           // a station counts as "yours" if it is within ~15 minutes' walk
+const BUS_WALK = 500;                // bus routes within ~6 minutes' walk
+
+// metres(a, b): distance between two [lon, lat] points. Inside one city the earth is flat enough.
+function metres(a, b) {
+  const dx = (a[0] - b[0]) * 111320 * Math.cos(a[1] * Math.PI / 180), dy = (a[1] - b[1]) * 110540;
+  return Math.hypot(dx, dy);
+}
+// metresToLine(p, line): shortest distance from point p to a polyline (checks every segment)
+function metresToLine(p, line) {
+  const k = 111320 * Math.cos(p[1] * Math.PI / 180), xy = (q) => [(q[0] - p[0]) * k, (q[1] - p[1]) * 110540];
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = xy(line[i - 1]), [bx, by] = xy(line[i]);
+    const dx = bx - ax, dy = by - ay, len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len)) : 0;   // where p projects onto the segment
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+// areaAt(lonlat): which community area contains the point (d3.geoContains does the point-in-polygon test)
+function areaAt(lonlat) {
+  const f = areaGeo.features.find((g) => d3.geoContains(g, lonlat));
+  return f ? areaById.get(f.properties.id) || null : null;
+}
+function nearestStation(lonlat) {
+  let best = null, m = Infinity;
+  stations.forEach((s) => { const d = metres(lonlat, s.lonlat); if (d < m) { m = d; best = s; } });
+  return best ? {s: best, m} : null;
+}
+function busNear(lonlat) {
+  if (!busRoutes) return [];
+  return Object.entries(busRoutes).map(([id, r]) => ({id, name: r.name, m: metresToLine(lonlat, r.line)}))
+    .filter((r) => r.m <= BUS_WALK).sort((a, b) => a.m - b.m);
+}
+// areaCentre(a): the population centre used for trip times, or the shape's centre if that is missing
+function areaCentre(a) {
+  if (od && od.origins && od.origins[a.id]) return od.origins[a.id];
+  const f = areaGeo.features.find((g) => g.properties.id === a.id);
+  return f ? d3.geoCentroid(f) : null;
+}
+
+// setStart(): everything downstream (cards, map) reads selected / selArea / nearBus, so set all three here
+function setStart(lonlat, text, station) {
+  const a = areaAt(lonlat);
+  if (!a) { msg("That point is outside Chicago's 77 community areas. Try a point inside the city."); return; }
+  const near = nearestStation(lonlat);
+  startPt = {lonlat, label: text};
+  selected = station || (near && near.m <= STATION_WALK ? near.s : null);
+  selArea = a;
+  nearBus = busNear(lonlat);
+  store("cta-start", JSON.stringify({lonlat, label: text, station: station ? station.id : null}));
+  document.getElementById("addr-from").value = station ? label(station) : text;
+  setTap("dest");
+  pickMsg();
+  render();
+}
+function setDest(lonlat, text) {
+  const a = areaAt(lonlat);
+  if (!a) { msg("That point is outside Chicago's 77 community areas. Try a point inside the city."); return; }
+  destPt = {lonlat, label: text};
+  destArea = a;
+  const near = nearestStation(lonlat);
+  destStation = near && near.m <= STATION_WALK ? near.s : null;
+  store("cta-end", JSON.stringify({lonlat, label: text}));
+  document.getElementById("addr-to").value = text;
+  pickMsg();
+  render();
+}
+// tap(lonlat): a tap on the story map drops the start or the destination, whichever is next
+function tap(lonlat) {
+  const a = areaAt(lonlat), text = a ? `A point in ${a.name}` : "A point";
+  if (tapSets === "dest" && startPt) setDest(lonlat, text); else setStart(lonlat, text);
+}
+function setTap(which) {
+  tapSets = which;
+  document.querySelectorAll("[data-tap]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tap === which));
+}
+function msg(t) { document.getElementById("pickmsg").textContent = t; }
+
+// geocode(q): turn an address into a point with OpenStreetMap's Nominatim service.
+// Their rules: at most one request a second, and say where the result comes from (see the note under the box).
+// Only Chicago is searched (viewbox + bounded). Some hosts block outside requests: then we say so and the map still works.
+let lastGeocode = 0;
+async function geocode(q) {
+  const wait = 1100 - (Date.now() - lastGeocode);
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastGeocode = Date.now();
+  const url = "https://nominatim.openstreetmap.org/search?" + new URLSearchParams({
+    q, format: "jsonv2", limit: 1, viewbox: "-87.95,42.03,-87.52,41.64", bounded: 1});
+  const res = await fetch(url, {headers: {"Accept-Language": "en"}});
+  if (!res.ok) throw new Error("search failed");
+  const hit = (await res.json())[0];
+  return hit ? {lonlat: [+hit.lon, +hit.lat], label: hit.display_name.split(",").slice(0, 2).join(",")} : null;
+}
+async function findAddress(inputId, which) {
+  const q = document.getElementById(inputId).value.trim();
+  if (!q) return;
+  // a station or neighborhood name typed into the address box still works, without asking the internet
+  const norm = (t) => t.toLowerCase().replace(/ \(neighborhood\)$/, "").replace(/^the /, "").trim();
+  const known = byLabel.get(q.toLowerCase()) || stations.find((x) => norm(x.name) === norm(q))
+    || areas.find((x) => x.name && norm(x.name) === norm(q));
+  if (known) {
+    if (known.lonlat) return which === "start" ? setStart(known.lonlat, label(known), known) : setDest(known.lonlat, known.name);
+    return which === "start" ? chooseArea(known) : chooseDest(known);
+  }
+  msg("Searching…");
+  try {
+    const hit = await geocode(q);
+    if (!hit) return msg(`No Chicago address found for "${q}". Try adding a street number, or tap the map.`);
+    which === "start" ? setStart(hit.lonlat, hit.label) : setDest(hit.lonlat, hit.label);
+  } catch (e) {
+    msg("Address search isn't available here (this preview can't reach outside sites). Tap the map, or type a station or neighborhood name.");
+  }
+}
+
+/* ---------- strip chart: where one value sits among all stations / neighborhoods / trips ---------- */
+// strip({vals, mine, fmt, lo, hi, color, unit}): every value is a faint tick; the median is a taller tick;
+// yours is a large dot in the mode's colour. The scale is capped at the 95th percentile so one outlier
+// can't squash everyone else to the left. Built from HTML (positions in %), so it resizes with the card.
+function strip({vals, mine, fmt: f = d3.format(".2~r"), lo = "lower", hi = "higher", color = "var(--ink)", unit = ""}) {
+  const v = vals.filter((x) => x != null && isFinite(x)).sort(d3.ascending);
+  if (!v.length || mine == null) return "";
+  const max = d3.quantile(v, 0.95), min = v[0], med = d3.median(v);
+  const x = (n) => ((Math.min(n, max) - min) / (max - min || 1) * 100).toFixed(1);
+  return `<div class="strip" role="img" aria-label="Yours: ${esc(f(mine))}${unit}. Chicago's middle: ${esc(f(med))}${unit}.">
+      <div class="strack">${v.map((n) => `<i style="left:${x(n)}%"></i>`).join("")}
+        <b class="med" style="left:${x(med)}%" title="Chicago's middle: ${esc(f(med))}${unit}"></b>
+        <span class="me" style="left:${x(mine)}%;background:${color}" title="Yours: ${esc(f(mine))}${unit}"></span></div>
+      <div class="sends"><span>${esc(lo)}</span><span>middle ${esc(f(med))}${unit}</span><span>${esc(hi)}</span></div></div>`;
+}
+
 /* ---------- map ---------- */
 // drawMap(el, mode): el = the <div> to draw in, mode = which card or layer is on screen
 //   "pick"                    areas outlined, lines and stations in line colours
@@ -70,8 +210,8 @@ function drawMap(el, mode) {
       {type: "MultiPoint", coordinates: stations.map((d) => d.lonlat)}]});
   const path = d3.geoPath(proj);   // turns a GeoJSON polygon or line into an SVG path string
 
-  const sized = ["safety", "rate", "incidents", "count"].includes(mode);
-  const shaded = ["safety", "rate", "bus", "drive", "cost", "time",
+  const sized = ["safety", "safety-cta", "rate", "incidents", "count"].includes(mode);
+  const shaded = ["safety", "safety-cta", "rate", "bus", "drive", "cost", "time",
     "ghost"].includes(mode);
   const dim = ["tradeoff"].includes(mode);
   const val = mode === "incidents" || mode === "count" ? (d) => d.safety.incidents : (d) => d.safety.per_100k_entries ?? 0;
@@ -107,7 +247,12 @@ function drawMap(el, mode) {
     .attr("stroke-width", (f) => (selArea && f.properties.id === selArea.id) || (destArea && f.properties.id === destArea.id) ? 2 : .6)
     .attr("class", "area")
     // tapping a neighbourhood: sets the start if there is none yet, otherwise sets the destination
-    .on("click", (ev, f) => { const a = areaById.get(f.properties.id); if (!a) return; if (selArea && a !== selArea) chooseDest(a); else chooseArea(a); })
+    // story map: a tap drops your start or destination exactly where you tapped (proj.invert turns pixels back into [lon, lat])
+    // explore map: a tap opens that neighbourhood's card
+    .on("click", (ev, f) => {
+      if (el === storyEl) return tap(proj.invert(d3.pointer(ev, svg.node())));
+      const a = areaById.get(f.properties.id); if (a) chooseArea(a);
+    })
     .selectAll("title").data((f) => [f]).join("title").text((f) => areaById.get(f.properties.id)?.name || "");
   gA.selectAll("path").filter((f) => (selArea && f.properties.id === selArea.id) || (destArea && f.properties.id === destArea.id)).raise();
 
@@ -127,7 +272,7 @@ function drawMap(el, mode) {
     .attr("fill-opacity", (d) => d === selected ? 1 : dim ? .25 : sized ? .6 : .9)
     .attr("stroke", (d) => d === selected ? "#fff" : "#000")
     .attr("stroke-width", (d) => d === selected ? 2.5 : .5)
-    .on("click", (ev, d) => { ev.stopPropagation(); choose(d); })
+    .on("click", (ev, d) => { ev.stopPropagation(); if (el === storyEl && tapSets === "dest" && startPt) setDest(d.lonlat, d.name); else choose(d); })
     .selectAll("title").data((d) => [d]).join("title").text((d) => label(d));
   gS.selectAll("circle").filter((d) => d === selected).raise();
 
@@ -160,15 +305,27 @@ function drawMap(el, mode) {
   }
 
   // the trip: a straight line from the start area's centre to the destination's (not the route itself)
-  const ends = od && selArea && destArea && od.origins[selArea.id] && od.origins[destArea.id] ? [[od.origins[selArea.id], od.origins[destArea.id]]] : [];
+  const ends = startPt && destPt ? [[startPt.lonlat, destPt.lonlat]] : [];
+  // bus routes you can walk to from the start, drawn under the stations in the bus colour
+  const nb = busRoutes && el === storyEl ? nearBus.slice(0, 4).map((r) => ({id: r.id, line: busRoutes[r.id].line})) : [];
+  layer("busnear").selectAll("path").data(nb, (r) => r.id).join("path")
+    .attr("d", (r) => path({type: "LineString", coordinates: r.line})).attr("fill", "none").attr("pointer-events", "none")
+    .attr("stroke", MODE.bus.color).attr("stroke-width", 2.5).attr("stroke-opacity", .9);
+  gS.raise();
   layer("trip").raise().selectAll("line").data(ends).join("line")
     .attr("x1", (e) => proj(e[0])[0]).attr("y1", (e) => proj(e[0])[1])
     .attr("x2", (e) => proj(e[1])[0]).attr("y2", (e) => proj(e[1])[1])
     .attr("stroke", "#5fe3c8").attr("stroke-width", 2.5).attr("stroke-dasharray", "6 5").attr("pointer-events", "none");
+  // pins: the exact start (white) and destination (teal) points
+  const pins = [startPt && {p: startPt, c: "#fff"}, destPt && {p: destPt, c: "#5fe3c8"}].filter(Boolean);
+  layer("pins").raise().selectAll("circle").data(pins).join("circle").attr("pointer-events", "none")
+    .attr("cx", (d) => proj(d.p.lonlat)[0]).attr("cy", (d) => proj(d.p.lonlat)[1]).attr("r", 6)
+    .attr("fill", "#000").attr("stroke", (d) => d.c).attr("stroke-width", 3);
   gT.raise();
 
   // one text label: the chosen station, or the chosen area's name at its centroid
-  const tag = selected ? {xy: proj(selected.lonlat), text: selected.name}
+  const tag = startPt && el === storyEl ? {xy: proj(startPt.lonlat), text: selected ? `${startPt.label.split(",")[0]} · near ${selected.name}` : startPt.label.split(",")[0]}
+    : selected ? {xy: proj(selected.lonlat), text: selected.name}
     : selArea ? {xy: path.centroid(areaGeo.features.find((f) => f.properties.id === selArea.id)), text: selArea.name} : null;
   gT.selectAll("text").data(tag ? [tag] : []).join("text")
     .each(function (t) {
@@ -230,7 +387,14 @@ function busPart(a) {
     : r > med ? `${fmt(f.bus_incidents)} reports on buses and at stops in ${meta.span_years} years, against ${fmt(p.transit_commuters)} local transit commuters. Busy corridors and heavier policing both raise report counts.`
               : `${fmt(f.bus_incidents)} reports in ${meta.span_years} years for ${fmt(p.transit_commuters)} local transit commuters: a large riding population keeps the rate down.`;
   return `${head}${band(f.bus_city_percentile)}<p class="big tnum">${r} <small>reported bus incidents a year per 1,000 transit commuters (Chicago's typical neighborhood: ${med})</small></p>
-    ${why(reason)}`;
+    ${why(reason)}${busList()}`;
+}
+
+// busList(): the routes you can walk to from your start, with how often their buses never came (2024)
+function busList() {
+  if (!nearBus.length) return "";
+  const g = (id) => ghost && ghost.routes[id] ? `, ${per100(ghost.routes[id].ghost_pct)} of 100 buses never came` : "";
+  return `<p class="small"><b>Buses you can walk to:</b> ${nearBus.slice(0, 5).map((r) => `#${esc(r.id)} ${esc(r.name)} (${Math.round(r.m)} m${g(r.id)})`).join("; ")}.</p>`;
 }
 
 // The car part of the safety card. The chip uses serious-injury-or-fatal crashes (enough events to compare);
@@ -276,6 +440,7 @@ function costCard(a) {
   const ownShare = W ? W.own / W.car : 0;
   const top = W ? `${chip(W.perTrip > W.T.fare * 3 ? "hi" : "mid", `Driving costs ${d3.format(".0f")(W.perTrip / W.T.fare)}× the fare`)}
     <p class="big tnum">${usd2(W.perTrip)} vs ${usd2(W.T.fare)} <small>what one car trip really costs (owning, running and parking it), against one CTA fare</small></p>
+    ${guess.cost ? `<p class="small"><b>You guessed ${guess.cost}×.</b> ${Math.abs(W.perTrip / W.T.fare - guess.cost) <= guess.cost * 0.3 ? "Close." : W.perTrip / W.T.fare > guess.cost ? "It's more than that: the hidden part is owning the car." : "It's less than that for this trip."}</p>` : ""}
     ${why(habits.ownCar ? "You already own the car, so this is only fuel, upkeep and parking: the cost you'd add by driving this trip."
       : `Most of it, ${pct(ownShare)}, is owning the car (payments, insurance, registration), which you pay even on days you don't drive. ${W.park > W.run ? `Parking at ${esc(destArea.name)} costs more than the fuel.` : ""}`)}
     <div class="bars">${[["Owning the car", W.own], ["Fuel and upkeep", W.run], ["Parking", W.park], ["CTA (capped at a 7-day pass)", W.cta, "transit"]]
@@ -319,9 +484,11 @@ function odGet(key, from, to) {
 const mins = (m) => m == null ? "–" : m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
 
 // trip(): every number the Time, Cost and Trade-off cards need for the chosen trip
-function trip() {
-  if (!selArea || !destArea || !od) return null;
-  const f = selArea.id, t = destArea.id, P = meta.prices || {};
+// tripFor(from, to): the same numbers for any pair of areas (the trade-off card prices every destination)
+const trip = () => tripFor(selArea, destArea);
+function tripFor(from, to) {
+  if (!from || !to || from === to || !od) return null;
+  const f = from.id, t = to.id, P = meta.prices || {};
   const miles = odGet("car_miles", f, t);
   const park = (od.parking || {})[t] || null;
   return {
@@ -336,8 +503,8 @@ function trip() {
 // week(): the trip repeated over a week, using the user's habits. Everything the verdicts need.
 //   car cost  = ownership spread over 52 weeks (skipped if you already own one) + fuel/upkeep per mile + parking
 //   CTA cost  = pay per ride, capped at a 7-day pass
-function week() {
-  const T = trip(); if (!T || T.transit == null || T.car == null) return null;
+function week(T = trip()) {
+  if (!T || T.transit == null || T.car == null) return null;
   const P = meta.prices || {}, n = habits.trips;
   // owning: AAA's fixed costs with Chicago's insurance and city sticker (pipeline: ownership_chicago)
   const own = habits.ownCar ? 0 : (P.ownership_chicago || P.ownership_subtotal || 0) / 52;
@@ -392,31 +559,126 @@ function timeCard() {
       Object.values(od.meta || {}).flatMap((v) => v && typeof v === "object" ? Object.values(v) : [v]).filter((v) => typeof v === "string").map((v) => `<li>${esc(v)}</li>`).join("")}</ul></details>`;
 }
 
-// Trade-off: the chosen trip side by side, plus the yearly picture
+/* ---------- safety first: L vs bus vs car for this trip (the lead card) ---------- */
+// Sourced anchors used on the cards (no number here is a guess):
+const ANCHORS = {
+  nsc: "National Safety Council, Injury Facts, \"Deaths by transportation mode\": over the last 10 years the death rate per passenger mile in cars and other passenger vehicles was over 70 times that of buses and 20 times that of passenger trains (US).",
+  wage: 17.05, wageSource: "Chicago minimum wage from July 1, 2026: $17.05 an hour (City of Chicago, via ABC7 Chicago)"
+};
+const MODE = {l: {name: "L train", the: "the L", color: "#1fb39a"}, bus: {name: "Bus", the: "the bus", color: "#5b8def"}, car: {name: "Car", the: "driving", color: "#d07c12"}};
+// pctRank(vals, v): share of values strictly below v (0 = lowest in the city, 1 = highest)
+const pctRank = (vals, v) => { const ok = vals.filter((x) => x != null); return ok.length ? ok.filter((x) => x < v).length / ok.length : null; };
+
+// modeRisk(): one comparable row per mode. Each uses the best data we have:
+//   along the route (data/along.json) when it has loaded, otherwise the place where you start.
+function modeRisk() {
+  const out = {};
+  // L: risk along the stations your ride passes, or the station nearest your start
+  const lp = along && along.l && selected && destStation ? (along.l[selected.id] || {})[destStation.id] : null;
+  if (lp && lp.risk != null) {
+    const all = Object.values(along.l).flatMap((row) => Object.values(row).map((p) => p.risk));
+    out.l = {mine: lp.risk, vals: all, unit: " per 100k entries", where: `average over the ${lp.via.length} stations you pass (${lp.lines.join(", ")} Line${lp.lines.length > 1 ? "s" : ""})`,
+             lo: "safer than most rides", hi: "riskier than most rides"};
+  } else if (selected && selected.safety.confidence !== "low") {
+    out.l = {mine: selected.safety.per_100k_entries, vals: stations.filter((s) => s.safety.confidence !== "low").map((s) => s.safety.per_100k_entries),
+             unit: " per 100k entries", where: `reports at ${esc(selected.name)}, the station nearest your start`, lo: "fewer than most stations", hi: "more than most stations"};
+  }
+  // Bus: the routes you can walk to, or the neighbourhood you start in
+  const br = along && along.bus ? nearBus.map((r) => along.bus[r.id]).filter((r) => r && r.per_mile_yr != null) : [];
+  if (br.length) {
+    out.bus = {mine: d3.mean(br, (r) => r.per_mile_yr), vals: Object.values(along.bus).map((r) => r.per_mile_yr), unit: " a year per route mile",
+               where: `average of the ${br.length} route${br.length > 1 ? "s" : ""} near you`, lo: "fewer than most routes", hi: "more than most routes"};
+  } else if (selArea && selArea.safety.bus_city_percentile != null) {
+    out.bus = {mine: selArea.safety.bus_per_1k_transit_commuters_yr, vals: areas.map((a) => a.safety.bus_city_percentile != null ? a.safety.bus_per_1k_transit_commuters_yr : null),
+               unit: " a year per 1,000 local transit commuters", where: `reports on buses and at stops in ${esc(selArea.name)}`, lo: "fewer than most areas", hi: "more than most areas"};
+  }
+  // Car: serious crashes along the drive, or per mile driven by people who live where you start
+  const key = selArea && destArea ? `${selArea.id}-${destArea.id}` : null;
+  const cr = along && along.car && key ? along.car[key] : null;
+  if (cr && cr.per_mile_yr != null) {
+    out.car = {mine: cr.per_mile_yr, vals: Object.values(along.car).map((r) => r.per_mile_yr), unit: " a year per mile of road",
+               where: `serious crashes on the roads you'd drive (${d3.format(".1f")(cr.miles)} miles)`, lo: "fewer than most drives", hi: "more than most drives"};
+  } else if (selArea && selArea.driving.city_percentile != null) {
+    out.car = {mine: selArea.driving.per_100m_vmt, vals: areas.map((a) => a.driving.city_percentile != null ? a.driving.per_100m_vmt : null),
+               unit: " per 100M miles", where: `serious crashes per mile driven by people in ${esc(selArea.name)}`, lo: "fewer than most areas", hi: "more than most areas"};
+  }
+  Object.values(out).forEach((r) => { r.p = pctRank(r.vals, r.mine); });
+  return out;
+}
+
+function safetyCard() {
+  const head = `<h3>Safety first${startPt ? ` · ${esc(startPt.label)}${destPt ? " → " + esc(destPt.label) : ""}` : ""}</h3>`;
+  if (!selArea) return `${head}<p class="big">Pick where you start first</p>`;
+  const R = modeRisk(), keys = ["l", "bus", "car"].filter((k) => R[k]);
+  const rows = ["l", "bus", "car"].map((k) => {
+    const r = R[k], m = MODE[k];
+    if (!r) return `<div class="mrow"><p class="mname"><i style="background:${m.color}"></i>${m.name}</p><p class="small muted">${k === "l" ? "No L station within a 15-minute walk, or too few reports to judge." : "Not enough reports to judge."}</p></div>`;
+    return `<div class="mrow"><p class="mname"><i style="background:${m.color}"></i>${m.name} ${band(r.p)}</p>
+      <p class="small"><b class="tnum">${d3.format(".2~r")(r.mine)}</b>${r.unit}: ${r.where}.</p>
+      ${strip({vals: r.vals, mine: r.mine, lo: r.lo, hi: r.hi, color: m.color})}</div>`;
+  }).join("");
+  // the reveal: which mode sits highest against the rest of Chicago (not "which is more dangerous": units differ)
+  const worst = keys.length ? keys.reduce((a, b) => (R[b].p > R[a].p ? b : a)) : null;
+  // "stands out" = in the top third of Chicago; otherwise we say none does, rather than crown a "worst" that is typical
+  const reveal = !guess.risk ? `<p class="small muted">Make your guess in the step above first, then come back.</p>`
+    : `<p class="why"><b>You guessed</b> ${MODE[guess.risk].the} would be riskiest. ${
+      !worst ? "" : R[worst].p >= 0.67 ? `On this trip, ${MODE[worst].the} stands out: it is higher than ${Math.round(R[worst].p * 100)}% of Chicago.`
+        : `On this trip none of the three stands out: each is at or below what's typical for Chicago.`}
+      On the most serious harm, deaths in crashes, the national numbers are below.</p>`;
+  return `${head}<p class="big">Where each way of getting there sits in Chicago</p>
+    ${rows}${reveal}
+    <div class="fact"><p><b>Deaths per mile travelled, US:</b> a car is over <b>70×</b> deadlier than a bus and <b>20×</b> deadlier than a train.</p>
+      <p class="small muted">${esc(ANCHORS.nsc)} These are crash deaths; crime on transit is what the rows above count. Neither number includes the other.</p></div>
+    <p class="small muted">The three rows use different units (reports per entry, per rider, crashes per mile), so they can't be added up or set against each other directly. Each is compared only with the rest of Chicago.${along ? "" : " Route-by-route figures are on their way; for now each row is about where you start."}</p>`;
+}
+
+// Trade-off. Layer 1: what each hour that driving saves costs you, against an hour of Chicago's minimum wage,
+// and against every other trip from your start. Then safety first, then time, money and reliability.
+function perHourTo(dest) {
+  const W = week(tripFor(selArea, dest));
+  return W && W.perMin != null ? W.perMin * 60 : null;
+}
 function tradeoffCard() {
   const W = week();
   const head = `<h3>Your trade-off${W ? ` · ${esc(selArea.name)} → ${esc(destArea.name)}` : ""}</h3>`;
   if (!W) return `${head}<p class="big">Pick a start and a destination to compare</p>`;
   const T = W.T, usd2 = d3.format("$.2f");
-  const sa = selArea.safety, dr = selArea.driving, st = selected && selected.safety.confidence !== "low" ? selected.safety : null;
-  const extra = T.transit - T.car;
+  const extra = T.transit - T.car, dMoney = W.perTrip - T.fare, perHour = W.perMin != null ? W.perMin * 60 : null;
+  const R = modeRisk();
+  const safetyRow = (k) => R[k] ? [MODE[k].name, band(R[k].p), `${d3.format(".2~r")(R[k].mine)}${R[k].unit}`] : null;
   const rows = [
+    ["Safety", "", "Compared with the rest of Chicago:"], safetyRow("l"), safetyRow("bus"), safetyRow("car"),
     ["Time", extra <= 0 ? chip("lo", "CTA wins") : extra <= 10 ? chip("mid", "Close") : chip("hi", "Car wins"),
       extra <= 0 ? `The CTA is ${mins(-extra)} faster.` : `Driving is ${mins(extra)} faster each way.`],
     // money: whichever is cheaper per trip wins; within 10% counts as close
-    ["Money", Math.abs(W.perTrip - T.fare) <= 0.1 * Math.max(W.perTrip, T.fare) ? chip("mid", "Close")
-      : W.perTrip > T.fare ? chip("lo", "CTA wins") : chip("hi", "Car wins"), `${usd2(W.perTrip)} a car trip vs ${usd2(T.fare)} by CTA.`],
-    ["Safety", "",
-      `CTA near you: ${st ? band(st.city_percentile) : band(sa.bus_city_percentile) || "not enough data"}<br>Driving here: ${band(dr.city_percentile) || "not enough data"}`],
+    ["Money", Math.abs(dMoney) <= 0.1 * Math.max(W.perTrip, T.fare) ? chip("mid", "Close")
+      : dMoney > 0 ? chip("lo", "CTA wins") : chip("hi", "Car wins"), `${usd2(W.perTrip)} a car trip vs ${usd2(T.fare)} by CTA.`],
     ghostRow(),
   ].filter(Boolean);
-  const dMoney = W.perTrip - T.fare;
-  const ask = extra > 0 && dMoney > 0 ? `<p class="big">Is ${mins(extra)} worth ${usd2(dMoney)}?</p><p>That's what driving this trip charges you for the time it saves: about ${usd(W.perMin * 60)} an hour.</p>`
+  // every other destination from the same start, priced the same way: is this trip a good or bad deal for a car?
+  const others = areas.filter((a) => a.name && a !== selArea).map(perHourTo).filter((v) => v != null && v > 0);
+  const layer1 = perHour != null && dMoney > 0
+    ? `${perHour > ANCHORS.wage ? chip("hi", "More than a minimum-wage hour") : chip("lo", "Less than a minimum-wage hour")}
+      <p class="big tnum">${usd(perHour)} <small>is what each hour that driving saves you costs, on this trip (${usd2(dMoney)} more for ${mins(extra)} less, each way). An hour of work at Chicago's minimum wage pays ${d3.format("$.2f")(ANCHORS.wage)}.</small></p>
+      ${why(perHour > ANCHORS.wage ? `Owning and parking the car cost a lot, and the time it saves is short, so each saved minute is expensive.` : `Driving saves a lot of time here compared with what it costs, which is the car's best case.`)}
+      ${strip({vals: others, mine: perHour, fmt: d3.format("$,.0f"), lo: "cheap time", hi: "expensive time", color: MODE.car.color})}
+      <p class="small muted">Dots: the same price per hour saved for every other neighborhood you could drive to from ${esc(selArea.name)}. ${esc(ANCHORS.wageSource)}.</p>`
     : extra > 0 ? `<p class="big">Driving is faster and costs no more for this trip.</p><p>With the car already paid for and cheap parking, the CTA's case here rests on safety and on not driving.</p>`
     : dMoney > 0 ? `<p class="big">The CTA is faster and cheaper for this trip.</p>` : `<p class="big">The CTA is faster; the money is close.</p>`;
-  return `${head}${ask}
+  return `${head}${layer1}
     <table class="cmp"><tbody>${rows.map(([k, c, t]) => `<tr><td>${k}</td><td>${c}</td><td>${t}</td></tr>`).join("")}</tbody></table>
     <p class="small muted">Safety chips compare each mode with the rest of Chicago, not with each other: the numbers measure different things.</p>`;
+}
+
+// guessCard(): layer 2, "myth vs data". The reader commits to a guess before seeing any number.
+function guessCard() {
+  const btn = (k, v, t) => `<button type="button" class="gbtn" data-g="${k}" data-v="${v}" aria-pressed="${guess[k] === v}">${t}</button>`;
+  return `<h2>Before the data: your guess</h2>
+    <p>For your trip, which way of travelling do you think is riskiest?</p>
+    <div class="gopts">${btn("risk", "l", "The L")}${btn("risk", "bus", "The bus")}${btn("risk", "car", "Driving")}</div>
+    <p>And one car trip, counting what it costs to own, run and park the car: how many CTA fares is that?</p>
+    <div class="gopts">${[2, 5, 10, 20].map((n) => btn("cost", n, `${n}×`)).join("")}</div>
+    <p class="small muted">${guess.risk && guess.cost ? "Got it. Keep scrolling: each answer comes with the data." : "Tap one answer in each row."}</p>`;
 }
 
 /* ---------- ghost buses: scheduled bus trips that never showed up (2024 snapshot) ---------- */
@@ -474,7 +736,9 @@ function ghostCard(a) {
 }
 
 const MAPTEXT = {
-  pick: "Community areas, L lines and stations. Tap a station or a neighborhood.",
+  pick: "Tap the map to drop your start, then your destination. Blue lines: bus routes you can walk to.",
+  guess: "Your start (white) and destination (teal).",
+  "safety-cta": "Dots: L reports per 100,000 entries (grey: too few to rank). Shading: bus reports per 1,000 transit commuters a year.",
   cost: "Shading: yearly transportation cost for a typical household (CNT H+T, modeled). Darker is cheaper.",
   time: "Shading: CTA minutes from your start to every neighborhood (darker is closer). Dashed line: your trip.",
   safety: "Dots: L reports per 100,000 entries (grey: too few to rank). Shading: bus reports per 1,000 transit commuters a year.",
@@ -498,6 +762,8 @@ function render() {
   document.getElementById("card-cost").innerHTML = costCard(selArea);   // household costs: where you live, i.e. the start
   document.getElementById("card-time").innerHTML = timeCard();
   document.getElementById("card-tradeoff").innerHTML = tradeoffCard();
+  document.getElementById("card-safety-sum").innerHTML = safetyCard();
+  document.getElementById("guess").innerHTML = guessCard();
   document.getElementById("card-safety").innerHTML = ctaSafetyCard(selected, selArea);
   document.getElementById("card-safety-car").innerHTML = carSafetyCard(selArea);
   document.getElementById("maplabel").textContent = MAPTEXT[storyMode];
@@ -509,35 +775,27 @@ function render() {
 /* ---------- picking ---------- */
 // choose(d): the user picked station d; its neighbourhood comes along with it
 function choose(d) {
-  selected = d;
-  selArea = areaById.get(d.community_area) || null;
-  store("cta-pick", "s" + d.id);
-  document.getElementById("pick").value = label(d);
-  pickMsg();
-  render();
+  if (areaAt(d.lonlat)) return setStart(d.lonlat, d.name, d);
+  // a station outside the city limits (e.g. Evanston): show its card, but no trip
+  selected = d; selArea = null; startPt = null; pickMsg(); render();
 }
 // chooseArea(a): the user picked a neighbourhood (no station)
+// (the trip starts at the neighbourhood's population centre; the nearest station within a walk comes along)
 function chooseArea(a) {
-  selected = null;
-  selArea = a;
-  store("cta-pick", "a" + a.id);
-  document.getElementById("pick").value = areaLabel(a);
-  pickMsg();
-  render();
+  const c = areaCentre(a);
+  if (c) setStart(c, a.name);
 }
 // chooseDest(a): the user picked where the trip goes
 function chooseDest(a) {
-  destArea = a;
-  store("cta-dest", a.id);
-  document.getElementById("dest").value = a.name;
-  pickMsg();
-  render();
+  const c = areaCentre(a);
+  if (c) setDest(c, a.name);
 }
 function pickMsg() {
-  const from = selected ? selected.name : selArea ? selArea.name : null;
-  const ada = selected && !selected.ada ? ` Note: ${selected.name} has no step-free (ADA) access.` : "";
-  document.getElementById("pickmsg").textContent = (!from ? "" : !destArea ? `Starting from ${from}. Now pick where you're going.`
-    : `${from} → ${destArea.name}. Scroll down to compare the trip.`) + ada;
+  if (!startPt) return msg(selected ? `${selected.name} is outside Chicago's community areas, so there's no trip to compare.` : "");
+  const st = selected ? `Nearest L: ${selected.name}, ${Math.round(metres(startPt.lonlat, selected.lonlat) / 80)} min walk.` : "No L station within a 15-minute walk.";
+  const bus = nearBus.length ? ` Buses within ${BUS_WALK} m: ${nearBus.slice(0, 4).map((r) => "#" + r.id).join(", ")}.` : busRoutes ? " No bus route within a 6-minute walk." : "";
+  const ada = selected && !selected.ada ? ` ${selected.name} has no step-free (ADA) access.` : "";
+  msg(`From ${startPt.label} (${selArea.name}). ${st}${bus}${ada} ` + (!destPt ? "Now pick where you're going." : `To ${destPt.label} (${destArea.name}). Scroll down.`));
 }
 
 /* ---------- setup ---------- */
@@ -557,18 +815,6 @@ Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "
   document.getElementById("stationlist").innerHTML = options.map((o) => `<option value="${esc(o)}"></option>`).join("");
   document.getElementById("arealist").innerHTML = areas.filter((d) => d.name).map((d) => d.name).sort()
     .map((n) => `<option value="${esc(n)}"></option>`).join("");
-  document.getElementById("dest").addEventListener("change", (e) => {
-    const v = e.target.value.trim().toLowerCase().replace(/ \(neighborhood\)$/, "");
-    const a = areas.find((x) => (x.name || "").toLowerCase() === v);
-    if (a) chooseDest(a); else document.getElementById("pickmsg").textContent = "No neighborhood by that name. Pick one from the list.";
-  });
-  document.getElementById("pick").addEventListener("change", (e) => {
-    const v = e.target.value.trim().toLowerCase();
-    const d = byLabel.get(v) || stations.find((x) => x.name.toLowerCase() === v) || areas.find((x) => (x.name || "").toLowerCase() === v);
-    if (!d) document.getElementById("pickmsg").textContent = "Nothing by that name. Pick one from the list.";
-    else if (d.lonlat) choose(d); else chooseArea(d);
-  });
-
   document.getElementById("methodtext").innerHTML =
     `<p>${esc(m.source)}, ${esc(m.window)}.</p><p>${esc(m.station_method)}</p><p>${esc(m.area_method)}</p><p>${esc(m.driving_method)}</p>` +
     `<ul>${m.caveats.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>`;
@@ -589,12 +835,27 @@ Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "
   habit("h-hours", "parkHours", (el) => +el.value);
   habit("h-own", "ownCar", (el) => el.checked);
 
-  // restore the last pick ("s40330" = station, "a22" = area)
-  const saved = recall("cta-pick") || "";
-  const back = saved[0] === "s" ? stationById.get(+saved.slice(1)) : saved[0] === "a" ? areaById.get(+saved.slice(1)) : null;
-  const backDest = areaById.get(+recall("cta-dest"));
-  if (backDest) { destArea = backDest; document.getElementById("dest").value = backDest.name; }
-  if (back && back.lonlat) choose(back); else if (back) chooseArea(back); else render();
+  // address boxes: Enter or the Find button searches; the tap switch chooses what the next map tap sets
+  [["addr-from", "start"], ["addr-to", "dest"]].forEach(([id, which]) => {
+    document.getElementById(id + "-form").addEventListener("submit", (e) => { e.preventDefault(); findAddress(id, which); });
+  });
+  document.querySelectorAll("[data-tap]").forEach((b) => b.addEventListener("click", () => setTap(b.dataset.tap)));
+  // guess buttons are redrawn by render(), so listen on the page once and check what was clicked
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".gbtn"); if (!b) return;
+    guess[b.dataset.g] = b.dataset.g === "cost" ? +b.dataset.v : b.dataset.v;
+    render();
+  });
+
+  // restore the last trip: exact points (new) or the older station / area picks
+  const parse = (k) => { try { return JSON.parse(recall(k) || "null"); } catch (e) { return null; } };
+  const s0 = parse("cta-start"), e0 = parse("cta-end");
+  const old = recall("cta-pick") || "", oldDest = areaById.get(+recall("cta-dest"));
+  if (s0 && s0.lonlat) setStart(s0.lonlat, s0.label, stationById.get(s0.station));
+  else if (old[0] === "s" && stationById.get(+old.slice(1))) choose(stationById.get(+old.slice(1)));
+  else if (old[0] === "a" && areaById.get(+old.slice(1))) chooseArea(areaById.get(+old.slice(1)));
+  if (e0 && e0.lonlat) setDest(e0.lonlat, e0.label); else if (oldDest) chooseDest(oldDest);
+  render();
 
   // Scrollama watches each .step; when one crosses 55% of the screen height, onStepEnter fires
   // and we read its data-step attribute (pick / cost / time / safety / tradeoff)
@@ -611,6 +872,11 @@ Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "
 }).catch((err) => {
   document.getElementById("maplabel").textContent = "Could not load data: " + err.message + ". Open the site through a web server, not as a file.";
 });
+
+// Bus route lines and "along the way" safety also load on their own, for the same reason
+d3.json("data/bus_routes.json").then((b) => { busRoutes = b; if (startPt) { nearBus = busNear(startPt.lonlat); pickMsg(); } if (areas.length) render(); })
+  .catch((err) => console.warn("Bus routes not loaded:", err));
+d3.json("data/along.json").then((a) => { along = a; if (areas.length) render(); }).catch(() => {});   // not built yet is fine
 
 // Ghost-bus data loads on its own: optional, and it arrives a moment after the main data
 d3.json("data/ghost_buses.json").then((g) => { ghost = g; if (areas.length) render(); })

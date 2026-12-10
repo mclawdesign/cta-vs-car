@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car or CTA?</title>
-<meta name="claude:search" content="A scrolling data story about whether to buy a car or ride Chicago transit. Pick your L station or neighborhood, then read cards on cost, time and safety beside a sticky map of community areas, L lines and stations, and explore the full map at the end. Black background, white type, CTA line colours.">
+<meta name="claude:search" content="A scrolling data story about whether to buy a car or ride Chicago transit. Type an address or tap the map for your start and destination, guess first, then read cards comparing the L, the bus and driving on safety, time and cost beside a sticky map of community areas, L lines and stations, and explore the full map at the end. Black background, white type, CTA line colours.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -25,29 +25,37 @@
   <div class="steps">
     <div class="step" data-step="pick">
       <h2>Pick a trip you actually make</h2>
-      <p>Where do you start, and where are you going? Type a station or neighborhood, or tap the map (the first tap sets the start).</p>
-      <label for="pick" class="small muted">From: L station or neighborhood</label>
-      <input id="pick" list="stationlist" autocomplete="off" placeholder="e.g. Logan Square">
-      <label for="dest" class="small muted lbl2">To: neighborhood</label>
-      <input id="dest" list="arealist" autocomplete="off" placeholder="e.g. The Loop">
+      <p>Where do you start, and where are you going? Type an address, or tap the map: the first tap is your start, the next is your destination.</p>
+      <form id="addr-from-form" class="addr"><label for="addr-from" class="small muted">From: an address, L station or neighborhood</label>
+        <span class="row"><input id="addr-from" list="stationlist" autocomplete="off" placeholder="e.g. 1200 W Harrison St, or Logan Square"><button type="submit">Find</button></span></form>
+      <form id="addr-to-form" class="addr"><label for="addr-to" class="small muted">To: an address or neighborhood</label>
+        <span class="row"><input id="addr-to" list="arealist" autocomplete="off" placeholder="e.g. The Loop"><button type="submit">Find</button></span></form>
+      <div class="tapset" role="group" aria-label="The next tap on the map sets"><span class="small muted">Next map tap sets:</span>
+        <button type="button" data-tap="start" aria-pressed="true">Start</button><button type="button" data-tap="dest" aria-pressed="false">Destination</button></div>
+      <p class="small muted" id="pickmsg" aria-live="polite"></p>
+      <p class="small muted">Address search: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. We find the nearest L station (within a 15-minute walk) and every bus route within 500 m.</p>
       <datalist id="stationlist"></datalist>
       <datalist id="arealist"></datalist>
-      <p class="small muted" id="pickmsg" aria-live="polite"></p>
       <fieldset class="habits"><legend class="small muted">Your assumptions: every card uses these</legend>
         <label>Trips a week <input type="range" id="h-trips" min="2" max="14" step="2" value="10"> <b id="h-trips-v">10</b></label>
         <label>Hours parked each visit <input type="range" id="h-hours" min="1" max="10" value="8"> <b id="h-hours-v">8</b></label>
         <label class="chk"><input type="checkbox" id="h-own"> I already own a car</label>
       </fieldset>
     </div>
-    <div class="step" data-step="time"><div class="card" id="card-time"></div></div>
-    <div class="step" data-step="cost"><div class="card" id="card-cost"></div></div>
+    <div class="step" data-step="guess"><div id="guess"></div></div>
     <div class="step" data-step="count">
       <h2>First, a map that lies</h2>
       <p>This is the map you usually see: every dot sized by how many crimes were reported at an L station. Roosevelt, Jackson and State/Lake look like the most dangerous places in the city.</p>
       <p>But they are also the busiest. Keep scrolling and the same reports are divided by how many people entered each station.</p>
     </div>
-    <div class="step" data-step="safety"><div class="card" id="card-safety"></div></div>
+    <div class="step" data-step="safety"><div class="card" id="card-safety-sum"></div></div>
+    <div class="step" data-step="safety-cta"><div class="card" id="card-safety"></div></div>
     <div class="step" data-step="drive"><div class="card" id="card-safety-car"></div></div>
+    <div class="step" data-step="time">
+      <h2>What driving saves you, and what it costs</h2>
+      <p>Safety is the part most people get wrong. Time and money are the part they already know: driving is usually faster, the CTA is usually cheaper. Here is by how much, for your trip.</p>
+      <div class="card" id="card-time"></div></div>
+    <div class="step" data-step="cost"><div class="card" id="card-cost"></div></div>
     <div class="step" data-step="tradeoff"><div class="card" id="card-tradeoff"></div>
       <p class="small">There's no single right answer: it depends on what your time is worth to you, whether you already own a car, and who bears the risk of the choice. What this page tries to do is show each number with what it means. <a href="#method">Who this leaves out →</a></p>
       <p class="small"><a href="#explore">Explore every station and neighborhood yourself →</a></p>
