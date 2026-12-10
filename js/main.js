@@ -192,8 +192,10 @@ async function findAddress(inputId, which) {
 // yours is a large dot in the mode's colour. The scale is capped at the 95th percentile so one outlier
 // can't squash everyone else to the left. Built from HTML (positions in %), so it resizes with the card.
 function strip({vals, mine, fmt: f = d3.format(".2~r"), lo = "lower", hi = "higher", color = "var(--ink)", unit = ""}) {
-  const v = vals.filter((x) => x != null && isFinite(x)).sort(d3.ascending);
-  if (!v.length || mine == null) return "";
+  const all = vals.filter((x) => x != null && isFinite(x)).sort(d3.ascending);
+  if (!all.length || mine == null) return "";
+  // thousands of trips would be thousands of ticks: keep 200 evenly spaced quantiles, which look the same
+  const v = all.length > 200 ? d3.range(200).map((i) => d3.quantileSorted(all, i / 199)) : all;
   const max = d3.quantile(v, 0.95), min = v[0], med = d3.median(v);
   const x = (n) => ((Math.min(n, max) - min) / (max - min || 1) * 100).toFixed(1);
   return `<div class="strip" role="img" aria-label="Yours: ${esc(f(mine))}${unit}. Chicago's middle: ${esc(f(med))}${unit}.">
@@ -599,10 +601,13 @@ function modeRisk() {
              unit: " per 100k entries", where: `reports at ${esc(selected.name)}, the station nearest your start`, lo: "fewer than most stations", hi: "more than most stations"};
   }
   // Bus: the routes you can walk to, or the neighbourhood you start in
-  const br = along && along.bus ? nearBus.map((r) => along.bus[r.id]).filter((r) => r && r.per_mile_yr != null) : [];
+  // bus routes are compared per 100,000 rides (riders, not miles, are who gets hurt); the routes are the ones
+  // that stop at your nearest stop, or failing that every route within a short walk
+  const mine = nearStop && nearStop.routes.length ? nearStop.routes : nearBus.map((r) => r.id);
+  const br = along && along.bus ? mine.map((id) => along.bus[id]).filter((r) => r && r.per_100k_rides != null) : [];
   if (br.length) {
-    out.bus = {mine: d3.mean(br, (r) => r.per_mile_yr), vals: Object.values(along.bus).map((r) => r.per_mile_yr), unit: " a year per route mile",
-               where: `average of the ${br.length} route${br.length > 1 ? "s" : ""} near you`, lo: "fewer than most routes", hi: "more than most routes"};
+    out.bus = {mine: d3.mean(br, (r) => r.per_100k_rides), vals: Object.values(along.bus).map((r) => r.per_100k_rides), unit: " per 100k rides",
+               where: `reports on ${br.map((r) => esc(r.name)).join(", ")} (the route${br.length > 1 ? "s" : ""} at your stop)`, lo: "fewer than most routes", hi: "more than most routes"};
   } else if (selArea && selArea.safety.bus_city_percentile != null) {
     out.bus = {mine: selArea.safety.bus_per_1k_transit_commuters_yr, vals: areas.map((a) => a.safety.bus_city_percentile != null ? a.safety.bus_per_1k_transit_commuters_yr : null),
                unit: " a year per 1,000 local transit commuters", where: `reports on buses and at stops in ${esc(selArea.name)}`, lo: "fewer than most areas", hi: "more than most areas"};
