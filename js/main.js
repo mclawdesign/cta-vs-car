@@ -702,9 +702,19 @@ function tradeoffCard() {
 // The votes are averaged using the reader's "how much do you care" sliders (About you page) as weights.
 //   time:   how much shorter the drive is, as a share of the drive (capped at 1)
 //   cost:   how much cheaper the CTA is per trip, as a share of the car trip's cost
-//   safety: always the CTA, at full strength: per mile travelled, US car deaths are 20× those on trains
-//           and 70× those on buses (NSC). The Safety page shows the Chicago crime picture next to this.
+//   safety: THIS trip, from modeRisk(): each mode's percentile among Chicago (p, 0 to 1).
+//           The CTA counts as its worse of L and bus; within 0.15 of the car counts as "close" (no vote).
+//           The national NSC death ratio is shown as context only, not as the deciding input.
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
+function safetyVote() {
+  const R = modeRisk(), cta = d3.max([R.l, R.bus].filter(Boolean), (r) => r.p), car = R.car ? R.car.p : null;
+  const pc = (p) => Math.round(p * 100);
+  if (cta == null || car == null) return {k: "safety", name: "Safety", dir: -1, s: 0, why: "not enough reports on this trip to compare"};
+  const d = car - cta;   // positive: the car sits higher (worse) in Chicago than the CTA does
+  const why = `against the rest of Chicago, your CTA ride is higher than ${pc(cta)}% and your drive higher than ${pc(car)}%`;
+  if (Math.abs(d) < 0.15) return {k: "safety", name: "Safety", dir: -1, s: 0, close: true, why: `Close: ${why}`};
+  return {k: "safety", name: "Safety", dir: d > 0 ? -1 : 1, s: clamp01(Math.abs(d) * 2), why};
+}
 function verdictCard() {
   const W = week();
   if (!W) return `<p class="big">Pick a start and a destination first.</p>`;
@@ -714,7 +724,7 @@ function verdictCard() {
       why: extra > 0 ? `driving is ${mins(extra)} faster each way` : `the CTA is ${mins(-extra)} faster`},
     {k: "cost", name: "Cost", dir: dMoney > 0 ? -1 : 1, s: clamp01(Math.abs(dMoney) / Math.max(W.perTrip, T.fare)),
       why: `${usd(W.perTrip)} a car trip vs ${d3.format("$.2f")(T.fare)} by CTA`},
-    {k: "safety", name: "Safety", dir: -1, s: 1, why: "per mile, US car deaths are 20× trains and 70× buses (NSC)"}
+    safetyVote()
   ];
   const wsum = d3.sum(votes, (v) => habits.care[v.k]);
   // score: −1 = the CTA wins on everything you care about, +1 = the car does
@@ -724,14 +734,15 @@ function verdictCard() {
   const myth = score < -0.2 ? "busted" : score > 0.2 ? "holds up" : "depends";
   const row = (v) => `<div class="vrow"><span>${v.name}</span>
       <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
-      <span class="small">${v.dir > 0 ? "Car" : "CTA"}: ${esc(v.why)}. You care ${habits.care[v.k]}/10.</span></div>`;
+      <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}. You care ${habits.care[v.k]}/10.</span></div>`;
   return `<div class="vtop"><div><p class="big">${head}</p>
       <p class="small muted">${esc(selArea.name)} → ${esc(destArea.name)}, ${W.n} trips a week. Change how much you care about each on the About you page.</p></div>
     <div class="meterbox" role="img" aria-label="The claim 'you need a car' for this trip: ${myth}">
       <b>"You need a car" for this trip is…</b>
       <div class="meter"><span class="needle" style="left:${((score + 1) / 2 * 100).toFixed(1)}%"></span></div>
       <div class="ends"><span>Busted</span><span>Depends</span><span>Holds up</span></div></div></div>
-    <div class="votes"><div class="vrow vhead"><span></span><span class="vaxis"><span>← CTA</span><span>Car →</span></span><span></span></div>${votes.map(row).join("")}</div>`;
+    <div class="votes"><div class="vrow vhead"><span></span><span class="vaxis"><span>← CTA</span><span>Car →</span></span><span></span></div>${votes.map(row).join("")}</div>
+    <p class="small muted">For scale, nationally: per mile travelled, car crash deaths are over 20× those on trains and 70× those on buses (NSC). The safety row above uses this trip's Chicago data instead.</p>`;
 }
 
 // guessCard(): layer 2, "myth vs data". The reader commits to a guess before seeing any number.
