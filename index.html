@@ -65,6 +65,7 @@
     <button type="button" data-m="drive" aria-pressed="false">Driving, by neighborhood</button>
     <button type="button" data-m="cost" aria-pressed="true">Cost, by neighborhood</button>
     <button type="button" data-m="time" aria-pressed="false">CTA minutes from your start</button>
+    <button type="button" data-m="ghost" aria-pressed="false">Ghost buses, by neighborhood</button>
   </div>
   <div class="exgrid">
     <div class="fig tall" id="exmap"></div>
@@ -82,7 +83,7 @@
   </ul>
   <h2>Our assumptions, and which way they lean</h2>
   <table class="cmp ledger"><thead><tr><th>Assumption</th><th>Makes look better</th></tr></thead><tbody>
-    <tr><td>CTA times follow the timetable, not actual service (ghost buses)</td><td>CTA</td></tr>
+    <tr><td>CTA times follow the timetable, not actual service. We show how often buses never came (about 6 in 100 citywide, more in some neighborhoods), but that is a 2024 snapshot and isn't added into the minutes</td><td>CTA</td></tr>
     <tr><td>One citywide congestion factor (×1.589) for every drive, even against rush-hour traffic</td><td>CTA</td></tr>
     <tr><td>9 minutes to find parking everywhere, even in residential areas</td><td>CTA</td></tr>
     <tr><td>Owning the car is spread over every trip</td><td>CTA</td></tr>
