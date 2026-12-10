@@ -51,3 +51,10 @@ raw (Data Portal / CNT / ACS)
 
 ## 未做
 - Time 數據接入（trip A→B）。Climate 已刪（Roger 2026-12-10）。
+
+## Ghost buses（巴士可靠度，2024 snapshot）
+- 來源：Chi Hack Night "Ghost Buses"（github.com/chihacknight/chn-ghost-buses）。佢哋用 CTA Bus Tracker realtime 位置對 GTFS schedule，計每條 route 每日「預定幾多班 vs 實際行咗幾多班」。Project 2024-09 停咗，所以只有 **Dec 2023 – Sep 2024**，唔係 36 個月 window，卡片寫明 "2024"。
+- `data-raw/ghost_buses_route_day.csv`：route × day 嘅 `trip_count_sched`, `trip_count_rt`（由佢哋 frontend 嘅 `schedule_vs_realtime_all_day_types_routes.json` 截取）。
+- `data-raw/bus_routes_shapes_2022.geojson`：每條 route 嘅線（佢哋 repo 嘅 GTFS shapes）。
+- `python3 pipeline/build_ghost_buses.py` → `data/ghost_buses.json`：route 經過某區（每 ~100 m 取一點做 point-in-polygon）就算服務嗰區；每區 ghost % = 1 − 所有經過 routes 實際班次 ÷ 預定班次（大 route 份量大啲）。全市 ≈ 6%。
+- 網站用法：Time card 一段 "If you take the bus"、Trade-off 表 "Reliability" 一行、Explore toggle "Ghost buses, by neighborhood"。

@@ -67,14 +67,17 @@ function drawMap(el, mode) {
   const path = d3.geoPath(proj);   // turns a GeoJSON polygon or line into an SVG path string
 
   const sized = ["safety", "rate", "incidents", "count"].includes(mode);
-  const shaded = ["safety", "rate", "bus", "drive", "cost", "time"].includes(mode);
+  const shaded = ["safety", "rate", "bus", "drive", "cost", "time",
+    "ghost"].includes(mode);
   const dim = ["tradeoff"].includes(mode);
   const val = mode === "incidents" || mode === "count" ? (d) => d.safety.incidents : (d) => d.safety.per_100k_entries ?? 0;
   const r = d3.scaleSqrt().domain([0, d3.max(stations.filter((d) => d.safety.confidence !== "low"), val)]).range([1.5, W < 520 ? 11 : 16]);
   // which area number to shade: driving mode -> severe crashes per 100M miles, otherwise bus rate
   // unranked areas (too few incidents) return null and stay unfilled
   // time mode: CTA door-to-door minutes from the trip's start to each area (an "isochrone" map)
-  const areaVal = mode === "time" ? (a) => a && selArea ? odGet("transit", selArea.id, a.id) : null
+  // ghost mode: buses that never came, out of every 100 scheduled (2024 snapshot)
+  const areaVal = mode === "ghost" ? (a) => ghostArea(a) ? per100(ghostArea(a).ghost_pct) : null
+    : mode === "time" ? (a) => a && selArea ? odGet("transit", selArea.id, a.id) : null
     : mode === "cost" ? (a) => a && a.cost ? a.cost.transport_yr : null
     : mode === "drive"
     ? (a) => a && a.driving.city_percentile != null ? a.driving.per_100m_vmt : null
@@ -126,7 +129,8 @@ function drawMap(el, mode) {
 
   // legend: what the shading and the dot sizes mean, drawn in the bottom-left corner
   const LEG = {time: "CTA minutes from your start", cost: "Transportation $ a year, typical household", bus: "Bus incidents / 1,000 transit commuters / yr",
-               safety: "Bus incidents / 1,000 transit commuters / yr", rate: "Bus incidents / 1,000 transit commuters / yr", drive: "Serious crashes / 100M miles"};
+               safety: "Bus incidents / 1,000 transit commuters / yr", rate: "Bus incidents / 1,000 transit commuters / yr", drive: "Serious crashes / 100M miles",
+               ghost: "Ghost buses per 100 scheduled (2024)"};
   const vals = areas.map(areaVal).filter((v) => v != null);
   const legend = layer("legend").attr("transform", `translate(${pad},${H - pad - 44})`);
   const gid = "g" + el.id;
@@ -366,6 +370,7 @@ function timeCard() {
   ].join(" ");
   return `${head}${verdict}<p class="big tnum">${ratio ? d3.format(".1f")(ratio) + "×" : "–"} <small>as long by CTA as by car (${mins(T.transit)} vs ${mins(T.car)}). Across Chicago the CTA typically takes ${med}× as long.</small></p>
     ${why(reason)}
+    ${ghostNote()}
     <div class="bars">
       <div class="bar"><span class="t">CTA, door to door</span>
         <span class="range" title="CTA: middle half of departures"><span style="left:${w(T.lo ?? T.transit)}%;width:${(w(T.hi ?? T.transit) - w(T.lo ?? T.transit)).toFixed(1)}%"></span><i style="left:${w(T.transit)}%"></i></span>
@@ -396,7 +401,8 @@ function tradeoffCard() {
       : W.perTrip > T.fare ? chip("lo", "CTA wins") : chip("hi", "Car wins"), `${usd2(W.perTrip)} a car trip vs ${usd2(T.fare)} by CTA.`],
     ["Safety", "",
       `CTA near you: ${st ? band(st.city_percentile) : band(sa.bus_city_percentile) || "not enough data"}<br>Driving here: ${band(dr.city_percentile) || "not enough data"}`],
-  ];
+    ghostRow(),
+  ].filter(Boolean);
   const dMoney = W.perTrip - T.fare;
   const ask = extra > 0 && dMoney > 0 ? `<p class="big">Is ${mins(extra)} worth ${usd2(dMoney)}?</p><p>That's what driving this trip charges you for the time it saves: about ${usd(W.perMin * 60)} an hour.</p>`
     : extra > 0 ? `<p class="big">Driving is faster and costs no more for this trip.</p><p>With the car already paid for and cheap parking, the CTA's case here rests on safety and on not driving.</p>`
@@ -406,6 +412,59 @@ function tradeoffCard() {
     <p class="small muted">Safety chips compare each mode with the rest of Chicago, not with each other: the numbers measure different things.</p>`;
 }
 
+/* ---------- ghost buses: scheduled bus trips that never showed up (2024 snapshot) ---------- */
+// data/ghost_buses.json comes from pipeline/build_ghost_buses.py (Chi Hack Night "Ghost Buses" data).
+// It is loaded on its own (see the end of this file), so if it is missing the rest of the site still works.
+let ghost = null;
+const per100 = (x) => Math.round(x * 100);          // 0.116 -> 12 ("12 of every 100 buses")
+const routeTag = (r) => `#${esc(r)} ${esc(ghost.routes[r].name)} (${per100(ghost.routes[r].ghost_pct)} of 100)`;
+const GHOST_NOTE = "Chi Hack Night \"Ghost Buses\": CTA Bus Tracker vs the published schedule, Dec 2023 – Sep 2024 (the project stopped in Sep 2024, so this is a 2024 snapshot). A neighborhood counts every bus route that passes through it.";
+
+// ghostArea(a): the ghost-bus record for one neighbourhood, or null
+const ghostArea = (a) => ghost && a ? ghost.areas[a.id] || null : null;
+// ghostBand(g): compare an area with the city, using the same lo/mid/hi chips as the other cards
+function ghostBand(g) {
+  const c = ghost.city_ghost_pct;
+  return g.ghost_pct <= c * 0.8 ? chip("lo", "More reliable than the city")
+    : g.ghost_pct >= c * 1.25 ? chip("hi", "Less reliable than the city") : chip("mid", "About the city average");
+}
+// directRoutes(): bus routes that run through both the start and the destination (a one-seat bus ride)
+function directRoutes() {
+  const f = ghostArea(selArea), t = ghostArea(destArea);
+  if (!f || !t) return [];
+  const there = new Set(t.routes);
+  return f.routes.filter((r) => there.has(r)).sort((x, y) => ghost.routes[y].sched_per_day - ghost.routes[x].sched_per_day);
+}
+
+// ghostNote(): the short paragraph under the Time card
+function ghostNote() {
+  const f = ghostArea(selArea), t = ghostArea(destArea);
+  if (!f || !t) return "";
+  const direct = directRoutes().slice(0, 3);
+  return `<p class="small"><b>If you take the bus:</b> in 2024, ${per100(f.ghost_pct)} of every 100 scheduled buses through ${esc(selArea.name)}
+    never showed up, and ${per100(t.ghost_pct)} through ${esc(destArea.name)} (Chicago: ${per100(ghost.city_ghost_pct)}).
+    ${direct.length ? `Direct buses: ${direct.map(routeTag).join(", ")}.` : "No single bus route runs through both neighborhoods."}
+    A missing bus means waiting for the next one, which is part of why the CTA time can stretch.</p>`;
+}
+
+// ghostRow(): one row for the trade-off table. The car has no "ghost" problem, so only the CTA side gets a number.
+function ghostRow() {
+  const f = ghostArea(selArea), t = ghostArea(destArea);
+  if (!f || !t) return null;
+  const worse = f.ghost_pct >= t.ghost_pct ? f : t;
+  return ["Reliability", ghostBand(worse),
+    `Buses that never came (2024): ${per100(f.ghost_pct)} of 100 at your start, ${per100(t.ghost_pct)} at your destination (city ${per100(ghost.city_ghost_pct)}). A car leaves when you do.`];
+}
+
+// ghostCard(a): the explore-map card for the "Ghost buses" layer
+function ghostCard(a) {
+  const g = ghostArea(a);
+  if (!g) return `<h3>Ghost buses</h3><p class="muted">${ghost ? "Tap a neighborhood." : "Ghost-bus data isn't in this version."}</p>`;
+  return `<h3>Ghost buses · ${esc(a.name)}</h3>${ghostBand(g)}
+    <p class="big tnum">${per100(g.ghost_pct)} <small>of every 100 scheduled buses never showed up (Chicago: ${per100(ghost.city_ghost_pct)})</small></p>
+    <p>${g.n_routes} bus route${g.n_routes === 1 ? "" : "s"} pass through ${esc(a.name)}.${g.worst.length ? ` Least reliable: ${g.worst.map(routeTag).join(", ")}.` : ""}</p>
+    <p class="small muted">${esc(GHOST_NOTE)} Busier routes count more, because the share is taken over all their trips.</p>`;
+}
 
 const MAPTEXT = {
   pick: "Community areas, L lines and stations. Tap a station or a neighborhood.",
@@ -414,14 +473,16 @@ const MAPTEXT = {
   safety: "Dots: L reports per 100,000 entries (grey: too few to rank). Shading: bus reports per 1,000 transit commuters a year.",
   count: "Dots sized by the total number of reports. The biggest dots are simply the busiest stations.",
   drive: "Shading: crashes with a death or serious injury per 100 million miles driven by residents.",
-  tradeoff: "Your trip, start (white) to destination (teal)."
+  tradeoff: "Your trip, start (white) to destination (teal).",
+  ghost: "Shading: scheduled buses that never showed up, out of every 100 (2024 snapshot). Lighter = more ghost buses."
 };
 
 // exCard(): the explore map's card follows the layer being shown
 function exCard() {
   const el = document.getElementById("excard");
   if (!selected && !selArea) { el.innerHTML = `<p class="muted">Tap a station or neighborhood.</p>`; return; }
-  el.innerHTML = exMode === "cost" ? costCard(selArea) : exMode === "time" ? timeCard()
+  el.innerHTML = exMode === "ghost" ? ghostCard(selArea)
+    : exMode === "cost" ? costCard(selArea) : exMode === "time" ? timeCard()
     : exMode === "drive" ? carSafetyCard(selArea) : ctaSafetyCard(selected, selArea);
 }
 
@@ -544,3 +605,6 @@ Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "
   document.getElementById("maplabel").textContent = "Could not load data: " + err.message + ". Open the site through a web server, not as a file.";
 });
 }
+
+// Ghost-bus data loads on its own: optional, and it arrives a moment after the main data
+d3.json("data/ghost_buses.json").then((g) => { ghost = g; if (areas.length) render(); }).catch(() => {});
