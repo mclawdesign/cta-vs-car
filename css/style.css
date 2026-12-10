@@ -95,6 +95,11 @@ svg text{fill:var(--ink);font:13px var(--body);paint-order:stroke;stroke:#000;st
 table.cmp{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
 table.cmp th,table.cmp td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
 table.cmp th:first-child,table.cmp td:first-child{text-align:left;color:var(--muted)}
+/* trade-off table: fixed columns so long chips wrap instead of pushing the table past its card */
+table.cmp:not(.ledger){table-layout:fixed}
+table.cmp:not(.ledger) td:first-child{width:19%}
+table.cmp:not(.ledger) td:nth-child(2){width:40%}
+table.cmp .chip{white-space:normal}
 .chip{display:inline-block;white-space:nowrap;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;margin:2px 0 8px}
 .chip.hi{background:#ff7f7f;color:#000}.chip.mid{background:#333;color:var(--ink)}.chip.lo{background:#5fe3c8;color:#000}
 .habits{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:18px 0 0;display:grid;gap:10px;max-width:420px}
