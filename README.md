@@ -17,14 +17,14 @@ Deploy: GitHub Pages from the `main` branch root (Settings → Pages). Pages on 
 | `index.html` | The page: hero → story (sticky map + scroll cards) → explore map → method. |
 | `css/style.css` | Look, same black scroll as the CSI site. |
 | `js/main.js` | Map drawing, cards, Scrollama steps, explore toggle. |
-| `js/vendor/` | d3 7.9.0 and scrollama 3.2.0, served locally so the site works offline. |
+| `js/vendor/` | d3 7.9.0 and scrollama 3.2.0, served locally (fonts still come from Google Fonts). |
 | `data/` | Precomputed JSON the site loads: `stations.json` (key MAP_ID), `areas.json` (key 1–77), `meta.json`, `od.json` (trip times), plus the simplified base map `areas_geo.json` and `lines_geo.json` (from `pipeline/simplify_basemap.sh`). |
 | `data-raw/od_times.json` | 77×77 trip-time matrix (CTA vs car, area centre to area centre), made by `pipeline/build_od.py`. Copied to `data/od.json`. |
 | `data-raw/` | Source files under 100 MB. The full CPD crimes CSV (262 MB), CTA GTFS (51 MB) and the OSM road network (96 MB, cut to Chicago) are **not** stored here; they are in the project files. |
 | `pipeline/` | Scripts that turn raw data into card data. `pipeline/README.md` has the method. |
 
 ## Adding data
-Drop new raw files in `data-raw/`, extend a script in `pipeline/`, and write the output into the existing `cost` / `time` slots of `areas.json` so every card keeps the same shape. Then replace the matching `pendingCard(...)` call in `js/main.js`.
+Drop new raw files in `data-raw/`, extend a script in `pipeline/`, and write the output into the existing `cost` / `time` slots of `areas.json` so every card keeps the same shape. Then add or extend the card function in `js/main.js`.
 
 ## To do
 - Trip picker by station (not just area) for the destination. Climate card dropped (Roger, 2026-12-10).

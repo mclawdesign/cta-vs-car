@@ -44,7 +44,7 @@ p{margin:0 0 1em}
 #storymap{flex:1;max-height:760px}
 .maplabel{font-size:13px;color:var(--muted);min-height:2.6em;margin:8px 0 0}
 .steps{padding:30vh 0 40vh}
-.step{min-height:80vh;display:flex;flex-direction:column;justify-content:center;opacity:.35;transition:opacity .3s}
+.step{min-height:80vh;display:flex;flex-direction:column;justify-content:center;opacity:.6;transition:opacity .3s}
 .step.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.step{transition:none}}
 input#pick,input#dest{width:100%;max-width:420px;height:48px;padding:0 14px;font-size:16px;background:var(--panel);border:1px solid var(--faint);border-radius:6px;margin-top:6px}
@@ -53,7 +53,6 @@ input#pick,input#dest{width:100%;max-width:420px;height:48px;padding:0 14px;font
 .card h3{font-size:14px;font-weight:500;color:var(--muted);font-family:var(--body);margin:0 0 4px}
 .card .big{font-family:var(--display);font-size:clamp(28px,4vw,40px);font-weight:700;line-height:1.1;margin:0 0 .3em}
 .card .big small{font-size:16px;font-weight:500;color:var(--muted)}
-.card.pending .big{color:var(--faint)}
 .bars{display:grid;gap:6px;margin:14px 0}
 .bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:13px}
 .bar .t{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -61,8 +60,6 @@ input#pick,input#dest{width:100%;max-width:420px;height:48px;padding:0 14px;font
 .bar .fill{height:100%;background:var(--coral);border-radius:2px}
 .bar .fill.other{background:var(--faint)}
 .bar .n{text-align:right;font-variant-numeric:tabular-nums}
-.yrs{display:flex;gap:18px;font-size:13px;color:var(--muted);margin-bottom:10px}
-.yrs b{color:var(--ink);font-weight:600}
 details{margin-top:12px;font-size:14px;color:var(--muted)}
 summary{cursor:pointer;color:var(--ink)}
 details ul{padding-left:1.2em;margin:.6em 0}
@@ -98,3 +95,22 @@ svg text{fill:var(--ink);font:13px var(--body);paint-order:stroke;stroke:#000;st
 table.cmp{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
 table.cmp th,table.cmp td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
 table.cmp th:first-child,table.cmp td:first-child{text-align:left;color:var(--muted)}
+.chip{display:inline-block;white-space:nowrap;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;margin:2px 0 8px}
+.chip.hi{background:#ff7f7f;color:#000}.chip.mid{background:#333;color:var(--ink)}.chip.lo{background:#5fe3c8;color:#000}
+.habits{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:18px 0 0;display:grid;gap:10px;max-width:420px}
+.habits label{display:grid;grid-template-columns:minmax(0,1fr) 140px 2em;gap:10px;align-items:center;font-size:15px}
+.habits label.chk{grid-template-columns:auto 1fr;min-height:44px}
+.habits input[type=range]{width:100%;accent-color:var(--teal)}.habits input[type=checkbox]{width:20px;height:20px;accent-color:var(--teal)}
+.why{border-left:3px solid var(--faint);padding-left:12px;color:var(--ink)}
+.why b{color:var(--muted);font-weight:600}
+
+/* mode colours, fixed site-wide: CTA = teal, car = amber. Good/bad is said in words (chips), not by these colours. */
+:root{--cta:#5fe3c8;--car:#f5b46a}
+.track.stack{display:flex;overflow:hidden}.seg{height:100%;display:block}.seg.car{background:var(--car)}.seg.car2{background:var(--car);opacity:.45}
+.fill.carc{background:var(--car)}.fill.ctac{background:var(--cta)}
+.card .big small{display:block;font-size:15px;line-height:1.45;margin-top:6px;font-family:var(--body);font-weight:400}
+.chip{margin-right:6px}.chip.lo::before{content:"✓ "}.chip.hi::before{content:"✗ "}
+.chip.lo{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}.chip.hi{background:#ff7f7f;color:#000}
+svg text.leg{font-size:11px;fill:var(--muted);stroke:none}
+.ledger td:last-child,.ledger th:last-child{text-align:left;white-space:nowrap}
+.ledger td:first-child{color:var(--ink)}
