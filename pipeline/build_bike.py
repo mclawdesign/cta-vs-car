@@ -4,7 +4,7 @@ Output: data/bike.json (read by the site), with
   ids               = area numbers, same order as od_times.json
   bike[i][j]        = minutes riding from area ids[i] to ids[j] (r5py, OpenStreetMap)
   bike_miles[i][j]  = length of that route in miles
-  along["o-d"]      = {severe, injury, all}: bicycle crashes Dec 2023 - Nov 2026 within 30 m of the route
+  along["o-d"]      = {severe, injury, severe_per_mile_yr}: bicycle crashes Dec 2023 - Nov 2026 within 30 m of the route
                       severe = fatal or incapacitating injury (same rule as the car card)
   city              = medians and quartiles, for "compared with the city"
 
@@ -19,6 +19,11 @@ osm, ca_path, bg_path, ht_path = sys.argv[1:5]
 ROUTES = sys.argv[sys.argv.index("--routes") + 1] if "--routes" in sys.argv else None
 UTM, YEARS, BUF = 26916, 3.0, 30
 SPEED_KMH = 12.0      # r5py's default cycling speed (about 7.5 mph): an everyday rider, not a racer
+# Real Divvy riders are faster than that. Divvy trip data, Oct 2026, members on classic bikes, weekdays 7-10 am,
+# trips of 1 km+ between two different docks (12,745 trips): median 11.2 km/h in a straight line. Our bike routes
+# are 1.27x the straight line (median), so along a route that is 11.2 x 1.27 = 14.3 km/h. We route at 12 km/h
+# (r5py's default) and then scale the minutes to 14.3 km/h.
+REAL_KMH = 14.3
 STRESS = 3            # r5py default: avoid roads rated "level of traffic stress" 4 (fast, no bike lane)
 DEPART = datetime.datetime(2026, 12, 15, 8, 0)
 
@@ -91,10 +96,10 @@ T = {(a, a): 0 for a in ids}; M = {(a, a): 0.0 for a in ids}; along = {}
 for i, row in r.iterrows():
     o, d = int(row.id_o), int(row.id_d)
     mi = float(row.distance) / 1609.344
-    T[(o, d)], M[(o, d)] = round(float(row.t)), round(mi, 1)
+    T[(o, d)], M[(o, d)] = round(float(row.t) * SPEED_KMH / REAL_KMH), round(mi, 1)
     c = cnt.loc[i] if i in cnt.index else {}
     sev, inj = int(c.get("severe", 0)), int(c.get("injury", 0))
-    along[f"{o}-{d}"] = {"severe": sev, "injury": inj, "all": sev + inj + int(c.get("no_injury", 0)),
+    along[f"{o}-{d}"] = {"severe": sev, "injury": inj,
                          "severe_per_mile_yr": round(sev / YEARS / mi, 3) if mi > 0 else None}
 
 q = lambda a: {"median": round(float(np.median(a)), 3), "q1": round(float(np.percentile(a, 25)), 3), "q3": round(float(np.percentile(a, 75)), 3)}
@@ -107,9 +112,10 @@ out = {
              "minutes": q([v for (a, b), v in T.items() if a != b and v is not None]),
              "crashes_total": int(len(cr)), "severe_total": int((cr.severity == "severe").sum())},
     "meta": {
-        "speed_kmh": SPEED_KMH,
-        "method": (f"Bike route between the same area centres as the CTA and car times (r5py on OpenStreetMap), at {SPEED_KMH:g} km/h "
-                   f"(r5py default, an everyday pace), avoiding the most stressful roads (traffic stress {STRESS + 1}). "
+        "speed_kmh": REAL_KMH,
+        "speed_source": "Median Divvy member on a classic bike, weekdays 7-10 am, Oct 2026 (divvy-tripdata.s3.amazonaws.com), straight-line speed x 1.27 route detour",
+        "method": (f"Bike route between the same area centres as the CTA and car times (r5py on OpenStreetMap), at {REAL_KMH:g} km/h "
+                   f"(the median Divvy member's speed), avoiding the most stressful roads (traffic stress {STRESS + 1}). "
                    "Riding only: no time to find a Divvy dock or lock up."),
         "crashes": ("City of Chicago Traffic Crashes, FIRST_CRASH_TYPE = PEDALCYCLIST, Dec 2023 - Nov 2026, within 30 m of the route. "
                     "These are police-reported crashes with a vehicle, so falls and near misses are missing. It is a count, not a "

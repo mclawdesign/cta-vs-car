@@ -136,6 +136,7 @@ function drawRace(L) {
   const fin = lane.append("text").attr("class", "fin").attr("x", (d) => x(d.total) + 8).attr("y", 24);
   fin.append("tspan").attr("class", "tnum").text((d) => mins(d.total));
   fin.append("tspan").attr("class", "leg").attr("x", (d) => x(d.total) + 8).attr("dy", 16).text((d) => d.cost);
+  fin.append("tspan").attr("class", "leg").attr("x", (d) => x(d.total) + 8).attr("dy", 14).text((d) => `safety: ${d.safe}`);
   // the runners: one dot per lane, at the start until Play
   const dot = lane.append("circle").attr("class", "runner").attr("cx", labelW).attr("cy", 19).attr("r", 7)
     .attr("fill", (d) => d.spec ? "#000" : MODE[d.mode].color).attr("stroke", (d) => d.spec ? MODE.air.color : "#000").attr("stroke-width", 2);
@@ -230,7 +231,7 @@ function renderBeyond() {
   const B = L.rows.find((r) => r.k === "bike" && r.B), Rd = L.rows.find((r) => r.k === "ride" && r.Rd), A = L.rows.find((r) => r.k === "air" && r.A);
   fine0.innerHTML = fine("What these numbers leave out", `<ul>
     <li><b>Safety</b> words compare each way with the rest of Chicago's trips of the same kind, not with each other: reports, crashes and rideshare roads measure different things. Low is better.</li>
-    ${B ? `<li><b>Bike</b>: riding at ${(bike.meta && bike.meta.speed_kmh) || 12} km/h on calmer roads, plus ${DOCK_MIN} minutes we add for reaching a Divvy dock. Winter, snow and rain aren't counted. ${B.B.a ? `Along this route, ${fmt(B.B.a.severe)} crash${B.B.a.severe === 1 ? "" : "es"} between a vehicle and a cyclist killed or badly hurt someone in the last three years (police reports, Dec 2023 to Nov 2026, within 30 m). ` : ""}Chicago doesn't count how far people cycle, so this is a count, not a rate per rider.</li>
+    ${B ? `<li><b>Bike</b>: riding at ${(bike.meta && bike.meta.speed_kmh) || 14.3} km/h (the typical Divvy member's speed on weekday mornings, from Divvy's trip data) on calmer roads, plus ${DOCK_MIN} minutes we add for reaching a Divvy dock. Winter, snow and rain aren't counted. ${B.B.a ? `Along this route, ${fmt(B.B.a.severe)} crash${B.B.a.severe === 1 ? "" : "es"} between a vehicle and a cyclist killed or badly hurt someone in the last three years (police reports, Dec 2023 to Nov 2026, within 30 m). ` : ""}Chicago doesn't count how far people cycle, so this is a count, not a rate per rider.</li>
       <li>${esc(DIVVY.source)}</li>` : ""}
     ${Rd ? `<li><b>Rideshare</b>: the average real trip between these two neighborhoods on weekday mornings (${esc((ride.meta && ride.meta.window) || "")}), City of Chicago data. The City rounds fares to $2.50 and tips to $1. Waiting for a pickup isn't recorded.${Rd.Rd.est ? " Few trips go between these two areas, so this one is estimated from the city-wide price per mile." : ""} Safety uses the car's crash rate: same roads.</li>` : ""}
     <li><b>2035 flight</b>: not real. It comes from my Complex Systems Innovation project, "Coordinating the Connection": passenger drones between hubs on CTA stations (${AIR.hubs.map((h) => h.name).join(", ")}). We assume ${AIR.mph} mph, ${AIR.board} minutes to board, and a $${AIR.fare} fare (the middle of that project's illustrative $40 to $60), plus the CTA to and from the hubs. It never counts in the verdict.</li>
