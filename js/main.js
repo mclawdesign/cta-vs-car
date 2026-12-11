@@ -37,7 +37,7 @@ let exPick = null;   // explore opens on cost, not on a crime map
 // The reader is a newcomer without a car, so keeping one is always counted (buying it is not).
 // parkHours: a work or school day; Roger chose not to ask (2026-12-11), so it is stated on the Money page.
 // care: how much the reader cares about time, cost and safety, 0 to 10 (the "About you" sliders); weights the verdict.
-const habits = {trips: 10, parkHours: 8, care: {time: 5, cost: 5, safety: 5}};
+const habits = {trips: 10, parkHours: 8, care: {time: 3, cost: 3, safety: 3}};
 // Downtown all-day parking: nobody feeds a meter for 8 hours, they use a garage. Parksy (Nov 2026) puts
 // Loop garage daily maximums at about $15-$30, so a day's parking downtown is capped at that range.
 const GARAGE_DAY = {lo: 15, hi: 30, source: "Loop garage daily maximums $15–$30 (Parksy, Nov 2026, parksy.com/costs/us/il/the-loop)"};
@@ -911,9 +911,12 @@ function verdictCard() {
   ];
   // a vote we can't judge (no safety data here) is left out of the average, instead of counting as a tie
   const counted = votes.filter((v) => !v.unknown);
-  const wsum = d3.sum(counted, (v) => habits.care[v.k]);
+  // care is 1-5 (Roger, 2026-12-11: 0-10 changed too little). The weight is care squared (1, 4, 9, 16, 25),
+  // so "a lot" (5) counts 25 times as much as "a little" (1): moving a slider visibly moves the answer.
+  const weight = (k) => habits.care[k] ** 2;
+  const wsum = d3.sum(counted, (v) => weight(v.k));
   // score: −1 = the CTA wins on everything you care about, +1 = the car does
-  let score = wsum ? d3.sum(counted, (v) => habits.care[v.k] * v.dir * v.s) / wsum : 0;
+  let score = wsum ? d3.sum(counted, (v) => weight(v.k) * v.dir * v.s) / wsum : 0;
   // access gate: if the nearest CTA stop is over a 15-minute walk from either end, the CTA barely serves
   // this trip. Then the verdict may never say "skip the car", however cheap the fare is.
   const A = T.access, far = A ? [A.start.far && ["your start", A.start], A.dest.far && ["your destination", A.dest]].filter(Boolean) : [];
@@ -928,8 +931,8 @@ function verdictCard() {
   // (screen readers don't announce strike-through, so they get "don't need" in words instead)
   const claim = myth === "busted" ? `You <s aria-hidden="true">need</s><span class="sr">don't need</span> a car for this trip.` : myth === "holds up" ? "You need a car for this trip." : "You <em>might</em> need a car for this trip.";
   const row = (v) => `<div class="vrow"><span>${v.name}</span>
-      <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * (v.unknown ? 0 : habits.care[v.k] / 10) * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
-      <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.${v.unknown ? "" : ` You care ${habits.care[v.k]}/10.`}</span></div>`;
+      <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * (v.unknown ? 0 : weight(v.k) / 25) * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
+      <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.${v.unknown ? "" : ` You care ${habits.care[v.k]}/5.`}</span></div>`;
   return `<div class="vtop"><div><p class="big claim">${claim}</p><p class="lead">${head}</p>
       ${myth === "depends" ? `<p><button type="button" class="btn ghost otherlink" data-go="next">Can't decide? Try a bike or a rideshare →</button></p>` : ""}
       <p class="note">${tripName()}, ${W.n} one-way trips a week. Change how much you care about each on the About you page.</p></div>
@@ -944,7 +947,7 @@ function verdictCard() {
       <li><b>Time:</b> the minutes the faster way saves, as a share of the car trip (${mins(Math.abs(extra))} of ${mins(T.car)} here).</li>
       <li><b>Cost:</b> the money the cheaper way saves, as a share of the dearer trip.</li>
       <li><b>Safety:</b> how far apart your CTA ride (the worse of L and bus) and your drive sit among Chicago's trips. If they're within ${Math.round(SAFETY_TIE * 100)} places in 100 of each other, it's a tie and safety doesn't vote.</li>
-      <li><b>Your weights:</b> each bar below is its vote times how much you care (a 0 makes it vanish); the votes are averaged using how much you care about each (About you page). If there isn't enough data to judge safety, safety is left out rather than counted as a tie.</li>
+      <li><b>Your weights:</b> how much you care (1 to 5) is squared, so 5 counts 25 times as much as 1. Each bar below is its vote times that weight; the verdict is the weighted average. If there isn't enough data to judge safety, safety is left out rather than counted as a tie.</li>
       <li><b>Getting to the CTA:</b> trip times are measured from each neighborhood's centre, so the extra walk from the exact spots you picked to the nearest stop is added to the CTA time. If the nearest stop is more than ${Math.round(ACCESS_FAR / WALK_M_PER_MIN)} minutes' walk from either end, the verdict can't say "skip the car", because the CTA barely serves that trip.</li>
       <li><b>The answer:</b> below −${VERDICT_CUT} the CTA wins, above +${VERDICT_CUT} the car does, in between it depends.</li>
       <li><b>Why the national death rates don't vote:</b> they are US averages per passenger mile, not this trip. Counted in, they would make safety vote for the CTA on every trip in the city.</li></ul>`)}
