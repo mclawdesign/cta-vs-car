@@ -287,3 +287,4 @@ details.fine>div p{margin:0 0 .7em}
 .tablewrap{overflow-x:auto}
 table.cmp.sources td,table.cmp.sources th{text-align:left;font-variant-numeric:normal}
 table.cmp.sources td:first-child{color:var(--ink)}
+.cover .steps{margin-top:22px;font-size:15px;color:var(--ink-2)}

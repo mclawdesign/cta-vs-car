@@ -725,6 +725,15 @@ function safetyVote() {
   if (Math.abs(d) < SAFETY_TIE) return {k: "safety", name: "Safety", dir: -1, s: 0, close: true, why: `Close: ${why}`};
   return {k: "safety", name: "Safety", dir: d > 0 ? -1 : 1, s: clamp01(Math.abs(d) * 2), why};
 }
+// closeCall(votes): the "it depends" answer, said as what each side wins (Roger chose this over "Try a mix", 2026-12-11)
+function closeCall(votes) {
+  const names = (dir) => votes.filter((v) => v.dir === dir && v.s > 0).map((v) => v.name.toLowerCase());
+  const list = (a) => a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0];
+  const car = names(1), cta = names(-1);
+  if (car.length && cta.length) return `It's close: the car wins on ${list(car)}, the CTA on ${list(cta)}. Which matters more is your call.`;
+  if (car.length || cta.length) return `It's close: ${car.length ? `the car wins on ${list(car)}` : `the CTA wins on ${list(cta)}`}, but not by enough to decide it for you.`;
+  return "It's close: neither wins clearly on what you care about.";
+}
 function verdictCard() {
   const W = week();
   if (!W) return `<p class="big">Pick a start and a destination first.</p>`;
@@ -740,7 +749,7 @@ function verdictCard() {
   // score: −1 = the CTA wins on everything you care about, +1 = the car does
   const score = wsum ? d3.sum(votes, (v) => habits.care[v.k] * v.dir * v.s) / wsum : 0;
   const head = score < -VERDICT_CUT ? "Skip the car. For this trip, the CTA wins."
-    : score > VERDICT_CUT ? "For this trip, a car makes sense." : "It depends. Try a mix.";
+    : score > VERDICT_CUT ? "For this trip, a car makes sense." : closeCall(votes);
   const myth = score < -VERDICT_CUT ? "busted" : score > VERDICT_CUT ? "holds up" : "depends";
   // the cover asks "Do you need a car?"; the verdict answers, and the data decides whether "need" gets struck out
   // (screen readers don't announce strike-through, so they get "don't need" in words instead)
