@@ -372,6 +372,49 @@ table.cmp{font-size:13px}
   .tile b{font-size:36px}
 }
 
+/* ---------- Other ways page (js/beyond.js): the race and "mix your week" ---------- */
+.scoreboard{margin:18px 0 8px;border-top:1px solid var(--faint)}
+.srow{display:grid;grid-template-columns:minmax(120px,1.1fr) minmax(90px,.8fr) repeat(3,minmax(140px,1.4fr));gap:18px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.srow.shead{font-size:13px;color:var(--ink-2);padding:10px 0;align-items:end}
+.srow.shead small{display:block;font-size:12px;color:var(--muted)}
+.sname{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:22px;line-height:1.05}
+.sname small.wip{display:block;margin-top:4px;font-family:inherit;font-stretch:100%;font-weight:600;font-size:12px;color:var(--ink-2);border:1px dashed var(--ink-2);padding:2px 6px;width:max-content}
+.scell{display:grid;gap:5px;font-size:14px}
+.scell b{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:26px;line-height:1}
+.scell.overall b{font-size:40px}
+.scell .sval{color:var(--ink);font-weight:600}
+.scell .leg{font-size:12px;color:var(--ink-2);line-height:1.35}
+.sbar{display:block;height:8px;background:var(--line)}
+.sbar i{display:block;height:100%}
+.sbar.spec i{background:repeating-linear-gradient(45deg,var(--ink-2) 0 2px,transparent 2px 6px);outline:1px dashed var(--ink-2)}
+.specrow{opacity:.92}
+@media (max-width:760px){
+  .srow{grid-template-columns:1fr 1fr;gap:10px 14px}
+  .srow.shead{display:none}
+  .srow .sname{grid-column:1/-1}
+  .scell::before{content:attr(data-k);font-size:12px;color:var(--ink-2)}
+}
+.mixhead{font-size:clamp(28px,4vw,44px);margin:44px 0 6px}
+.mix{max-width:720px}
+.mixrow{display:grid;grid-template-columns:minmax(120px,190px) auto 1fr;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid var(--line)}
+.mixrow .lane{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:20px}
+.mix .leg{font-size:13px;color:var(--ink-2)}
+.stepper{display:inline-flex;align-items:center;gap:12px}
+.stepper b{min-width:2ch;text-align:center;font-size:20px}
+.stepper button{width:40px;height:40px;border-radius:50%;border:1px solid var(--faint);background:none;color:var(--ink);font-size:20px;cursor:pointer}
+.stepper button:hover:not(:disabled){border-color:var(--ink)}
+.stepper button:disabled{opacity:.3;cursor:default}
+.presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px}
+.chipbtn{min-height:36px;padding:4px 14px;border-radius:99px;border:1px solid var(--faint);background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.chipbtn:hover{border-color:var(--ink)}
+.mbars{margin:18px 0 0}
+.mbars .leg{margin:14px 0 4px}
+.mbar{display:grid;grid-template-columns:110px 1fr 110px;gap:12px;align-items:center;margin:6px 0}
+.mbar .track{height:16px;background:var(--surface-2,#1a1917)}
+.mbar .track i{display:block;height:100%}
+.mbar b{text-align:right;font-weight:600}
+.mixsay{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:clamp(24px,3.2vw,34px);line-height:1.1;margin:24px 0 8px;max-width:26ch}
+.otherlink{font-size:17px;color:var(--ink)}
 /* ---------- 6. round 3 (Roger 2026-12-11): boxes for key numbers, real-data bars, the CTA route ---------- */
 /* stat boxes: "CTA 56 min" | "Car 33 min", the page's key numbers in big type */
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:8px 0 28px;max-width:860px}

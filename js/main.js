@@ -709,7 +709,9 @@ const ANCHORS = {
 };
 // Mode colours (Roger, 2026-12-11): the Chicago flag's light blue for the CTA, its red for the car.
 // The bus is a paler blue so it reads as "CTA" but stays apart from the L. Keep in step with --l/--bus/--car in style.css.
-const MODE = {l: {name: "L train", the: "the L", color: "#41B6E6"}, bus: {name: "Bus", the: "the bus", color: "#A9DEF5"}, car: {name: "Car", the: "driving", color: "#E4002B"}};
+const MODE = {l: {name: "L train", the: "the L", color: "#41B6E6"}, bus: {name: "Bus", the: "the bus", color: "#A9DEF5"}, car: {name: "Car", the: "driving", color: "#E4002B"},
+              bike: {name: "Bike", the: "cycling", color: "#3DDC97"}, ride: {name: "Rideshare", the: "a rideshare", color: "#F5B700"},
+              air: {name: "Low-altitude flight", the: "flying", color: "#cbc7bd"}};
 // pctRank(vals, v): share of values strictly below v (0 = lowest in the city, 1 = highest)
 const pctRank = (vals, v) => { const ok = vals.filter((x) => x != null); return ok.length ? ok.filter((x) => x < v).length / ok.length : null; };
 
@@ -874,6 +876,7 @@ function verdictCard() {
     : score < -VERDICT_CUT ? "Skip the car. For this trip, the CTA wins."
     : score > VERDICT_CUT ? "For this trip, a car makes sense." : closeCall(votes);
   const myth = score < -VERDICT_CUT ? "busted" : score > VERDICT_CUT ? "holds up" : "depends";
+  lastMyth = myth;   // the Other ways page speaks up when the answer is "depends"
   // the cover asks "Do you need a car?"; the verdict answers, and the data decides whether "need" gets struck out
   // (screen readers don't announce strike-through, so they get "don't need" in words instead)
   const claim = myth === "busted" ? `You <s aria-hidden="true">need</s><span class="sr">don't need</span> a car for this trip.` : myth === "holds up" ? "You need a car for this trip." : "You <em>might</em> need a car for this trip.";
@@ -881,6 +884,7 @@ function verdictCard() {
       <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
       <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.${v.unknown ? "" : ` You care ${habits.care[v.k]}/10.`}</span></div>`;
   return `<div class="vtop"><div><p class="big claim">${claim}</p><p class="lead">${head}</p>
+      ${myth === "depends" ? `<p><button type="button" class="btn ghost otherlink" data-go="next">Can't decide? Try a bike, a rideshare, or a low-altitude flight →</button></p>` : ""}
       <p class="note">${tripName()}, ${W.n} one-way trips a week. Change how much you care about each on the About you page.</p></div>
     <div class="meterbox" role="img" aria-label="The claim 'you need a car' for this trip: ${myth}">
       <b>"You need a car" for this trip is…</b>
@@ -899,6 +903,8 @@ function verdictCard() {
       <li><b>The answer:</b> below −${VERDICT_CUT} the CTA wins, above +${VERDICT_CUT} the car does, in between it depends.</li>
       <li><b>Why the national death rates don't vote:</b> they are US averages per passenger mile, not this trip. Counted in, they would make safety vote for the CTA on every trip in the city.</li></ul>`)}`;
 }
+
+let lastMyth = null;   // the verdict's answer ("busted", "depends", "holds up"); js/beyond.js reads it through storyAPI
 
 // keyNumbers(W): the one number from each earlier page, side by side, so the verdict shows what it rests on
 function keyNumbers(W) {
@@ -1002,6 +1008,7 @@ function render() {
   document.getElementById("triproute").innerHTML = rs ? `<p class="plabel">Your CTA trip: ${mins(trip().transit)} door to door</p>${rs}` : "";
   document.getElementById("card-tradeoff").innerHTML = tradeoffCard();
   document.getElementById("card-verdict").innerHTML = verdictCard();
+  if (window.renderBeyond) renderBeyond();   // js/beyond.js: the "Other ways" page
   document.getElementById("card-safety-sum").innerHTML = safetyCard();
   document.getElementById("card-safety").innerHTML = ctaSafetyCard(selected, selArea);
   document.getElementById("card-safety-car").innerHTML = carSafetyCard(selArea);
@@ -1042,6 +1049,11 @@ function pickMsg() {
 
 /* ---------- setup ---------- */
 const storyEl = document.getElementById("storymap"), exEl = document.getElementById("exmap");
+
+// storyAPI: what js/beyond.js (the Other ways page) reads from this file. Getters, so it always sees the current trip.
+window.storyAPI = {week, modeRisk, odGet, metres, mins, levelShort, pctRank, fine, esc, fmt, tripName, MODE,
+  get habits() { return habits; }, get meta() { return meta; }, get startPt() { return startPt; }, get destPt() { return destPt; },
+  get selArea() { return selArea; }, get destArea() { return destArea; }, get lastMyth() { return lastMyth; }};
 
 // tripAPI: the few things js/picker.js and js/pages.js need from this file
 window.tripAPI = {
