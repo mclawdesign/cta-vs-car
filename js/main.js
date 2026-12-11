@@ -30,7 +30,9 @@ let selected = null;      // the chosen station record, or null if the user pick
 let selArea = null;       // the chosen community-area record (from the station, or picked directly)
 let destArea = null;      // the trip's destination community-area record
 let od = null, odIx = new Map();   // trip-time matrix (data/od.json) and area id -> row/column index
-let storyMode = "pick", exMode = "cost";   // explore opens on cost, not on a crime map
+let storyMode = "pick", exMode = "cost";
+// exPick: the place tapped on the Explore map ({s: station or null, a: area}). Looking around never changes your trip.
+let exPick = null;   // explore opens on cost, not on a crime map
 // the user's own assumptions (controls in the first step); every verdict is recomputed from these
 // The reader is a newcomer without a car, so keeping one is always counted (buying it is not).
 // parkHours: a work or school day; Roger chose not to ask (2026-12-11), so it is stated on the Money page.
@@ -53,8 +55,12 @@ function parkingPerVisit(park, hours) {
   return {lo, hi, mid: (lo + hi) / 2, downtown};
 }
 
-function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-function recall(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+// The trip is kept in sessionStorage, not localStorage (Roger, 2026-12-11): it survives a refresh in the
+// same tab, but every new visit starts with a clean map. "Start over" in the Menu clears it.
+function store(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+function recall(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+// forget trips saved by older versions of the site, which used localStorage and remembered them forever
+try { ["cta-start", "cta-end", "cta-pick", "cta-dest"].forEach((k) => localStorage.removeItem(k)); } catch (e) {}
 
 /* ---------- points: an address or a tap on the map -> nearest L station, nearby buses, neighborhood ---------- */
 let startPt = null, destPt = null;   // the exact points the user chose: {lonlat: [lon, lat], label}
@@ -246,13 +252,19 @@ function drawMap(el, mode) {
   // sequential colour: dark (low) to coral (high), capped at the 95th percentile so one outlier can't wash out the rest
   // cost starts its scale at the cheapest trip, since no car trip costs $0
   const lo = mode === "cost" ? d3.min(areas, areaVal) : 0;
+  // crime and crash layers go from dark to the flag red (more red = more reports); cost, time and ghost
+  // buses stay neutral grey, because "more" there isn't danger
+  const crime = ["rate", "bus", "drive", "incidents"].includes(mode);
   const shade = d3.scaleSequential([lo, d3.quantile(areas.map(areaVal).filter((v) => v != null), 0.95)],
-    d3.interpolateRgb("#161616", "#d8d2c4")).clamp(true);   // neutral: light = more, not "bad"
+    crime ? d3.interpolateRgb("#1c1416", "#E4002B") : d3.interpolateRgb("#161616", "#d8d2c4")).clamp(true);
 
   const svg = d3.select(el).selectAll("svg").data([0]).join("svg");
   svg.attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Map of Chicago community areas and L stations");
   // one <g> per layer, created once, drawn bottom to top
-  const layer = (name) => svg.selectAll(`g.${name}`).data([0]).join("g").attr("class", name);
+  // on the Explore map every layer sits in one <g> that d3.zoom moves and scales; the legend stays put
+  const ex = el === exEl;
+  const root = ex ? svg.selectAll("g.zoomroot").data([0]).join("g").attr("class", "zoomroot") : svg;
+  const layer = (name) => (name === "legend" ? svg : root).selectAll(`g.${name}`).data([0]).join("g").attr("class", name);
   const gA = layer("areas"), gL = layer("lines"), gS = layer("stns"), gT = layer("labels");
 
   // D3 data join: one element per feature. .join() adds missing ones, updates existing ones, removes extras,
@@ -260,7 +272,8 @@ function drawMap(el, mode) {
   gA.selectAll("path").data(areaGeo.features, (f) => f.properties.id).join("path")
     .attr("d", path)
     .attr("fill", (f) => { const v = shaded ? areaVal(areaById.get(f.properties.id)) : null; return v == null ? "#0b0b0b" : shade(v); })
-    .attr("stroke", (f) => selArea && f.properties.id === selArea.id ? "#fff" : destArea && f.properties.id === destArea.id ? "#5fe3c8" : "#333")
+    .attr("stroke", (f) => ex && exPick && exPick.a && f.properties.id === exPick.a.id ? "#F5B700"
+      : selArea && f.properties.id === selArea.id ? "#fff" : destArea && f.properties.id === destArea.id ? "#5fe3c8" : "#333")
     .attr("stroke-width", (f) => (selArea && f.properties.id === selArea.id) || (destArea && f.properties.id === destArea.id) ? 2 : .6)
     .attr("class", "area")
     // tapping a neighbourhood: sets the start if there is none yet, otherwise sets the destination
@@ -268,9 +281,9 @@ function drawMap(el, mode) {
     // explore map: a tap opens that neighbourhood's card
     .on("click", (ev, f) => {
       if (el === storyEl) return tap(proj.invert(d3.pointer(ev, svg.node())));
-      // on the cost and time layers (both measured from your start) a tap picks a new destination instead
+      // Explore: a tap only shows that place's card; it doesn't change your trip
       const a = areaById.get(f.properties.id); if (!a) return;
-      if (["cost", "time"].includes(mode) && selArea && a !== selArea) chooseDest(a); else chooseArea(a);
+      exPick = {s: null, a}; exCard(); drawMap(exEl, exMode);
     })
     .selectAll("title").data((f) => [f]).join("title").text((f) => areaById.get(f.properties.id)?.name || "");
   gA.selectAll("path").filter((f) => (selArea && f.properties.id === selArea.id) || (destArea && f.properties.id === destArea.id)).raise();
@@ -279,19 +292,26 @@ function drawMap(el, mode) {
     .attr("d", path).attr("fill", "none").attr("pointer-events", "none")
     .attr("stroke", (f) => LEGEND_COLOR[f.properties.legend] || "#888")
     .attr("stroke-width", W < 520 ? 1.5 : 2.2)
-    .attr("stroke-opacity", sized || shaded ? .25 : .85);
+    .attr("stroke-opacity", ex ? .3 : sized || shaded ? .25 : .85);
 
   const data = stations.slice().sort((a, b) => sized ? val(b) - val(a) : 0);
   gS.selectAll("circle").data(data, (d) => d.id).join("circle")
     .attr("class", "stn")
     .attr("cx", (d) => proj(d.lonlat)[0]).attr("cy", (d) => proj(d.lonlat)[1])
     // unranked stations (<10 incidents) stay small grey dots so a noisy rate can't look big
-    .attr("r", (d) => sized ? (d.safety.confidence === "low" ? 2.2 : r(val(d))) : (d === selected ? 7 : shaded ? 1.8 : 3))
-    .attr("fill", (d) => sized ? (d.safety.confidence === "low" ? "#3a3a3a" : "#f3f3f1") : (LINE_COLOR[d.lines[0]] || "#888"))
-    .attr("fill-opacity", (d) => d === selected ? 1 : sized ? .6 : .9)
-    .attr("stroke", (d) => d === selected ? "#fff" : "#000")
-    .attr("stroke-width", (d) => d === selected ? 2.5 : .5)
-    .on("click", (ev, d) => { ev.stopPropagation(); if (el === storyEl && startPt && !destPt) setDest(d.lonlat, d.name); else { if (el === storyEl && destPt) resetTrip(); choose(d); } })
+    // data-r: the radius before zooming (zooming in divides it by the zoom level, so dots don't balloon)
+    .attr("data-r", (d) => sized ? (d.safety.confidence === "low" ? 2.2 : r(val(d))) : (d === selected ? 7 : shaded ? 1.8 : 3))
+    .attr("r", function () { return this.getAttribute("data-r"); })
+    // incident circles in the CTA blue, so they stand out on both the dark and the red neighborhoods
+    .attr("fill", (d) => sized ? (d.safety.confidence === "low" ? "#3a3a3a" : MODE.l.color) : (LINE_COLOR[d.lines[0]] || "#888"))
+    .attr("fill-opacity", (d) => d === selected ? 1 : sized ? .75 : .9)
+    .attr("stroke", (d) => ex && exPick && exPick.s === d ? "#F5B700" : d === selected ? "#fff" : "#000")
+    .attr("stroke-width", (d) => (ex && exPick && exPick.s === d) || d === selected ? 2.5 : .6)
+    .on("click", (ev, d) => {
+      ev.stopPropagation();
+      if (ex) { exPick = {s: d, a: areaById.get(d.community_area) || areaAt(d.lonlat)}; exCard(); drawMap(exEl, exMode); return; }
+      if (startPt && !destPt) setDest(d.lonlat, d.name); else { if (destPt) resetTrip(); choose(d); }
+    })
     .selectAll("title").data((d) => [d]).join("title").text((d) => label(d));
   gS.selectAll("circle").filter((d) => d === selected).raise();
 
@@ -318,7 +338,7 @@ function drawMap(el, mode) {
     lg.append("text").attr("class", "leg").text(mode === "incidents" ? "L reports, total" : "L reports / 100k entries");
     const ref = r.domain()[1];
     [ref / 4, ref].forEach((v, k) => {
-      lg.append("circle").attr("cx", 10 + k * 46).attr("cy", 26).attr("r", r(v)).attr("fill", "none").attr("stroke", "#aaa");
+      lg.append("circle").attr("cx", 10 + k * 46).attr("cy", 26).attr("r", r(v)).attr("fill", "none").attr("stroke", MODE.l.color);
       lg.append("text").attr("class", "leg").attr("x", 10 + k * 46 + r(v) + 3).attr("y", 30).text(d3.format(".2~r")(v));
     });
   }
@@ -356,6 +376,33 @@ function drawMap(el, mode) {
       d3.select(this).attr("x", t.xy[0] + (left ? -12 : 12)).attr("y", t.xy[1] + 4)
         .attr("text-anchor", left ? "end" : "start").attr("font-weight", 600).text(t.text);
     });
+  if (ex) setupZoom(el, svg, root);
+}
+
+// setupZoom(): d3.zoom on the Explore map. Scroll / pinch zooms, drag moves; the + / − / Whole city
+// buttons do the same. Dots and labels are divided by the zoom level so they keep their size on screen.
+function setupZoom(el, svg, root) {
+  const apply = (t) => {
+    root.attr("transform", t);
+    root.selectAll("circle[data-r]").attr("r", function () { return this.getAttribute("data-r") / t.k; });
+    root.selectAll("g.labels text").style("font-size", `${13 / t.k}px`);
+    root.selectAll("g.pins circle").attr("r", 6 / t.k);
+  };
+  if (!el.__zoom) {
+    // on a phone, one finger scrolls the page as usual; two fingers pinch-zoom and drag the map
+    el.__zoom = d3.zoom().scaleExtent([1, 12])
+      .filter((ev) => !ev.button && (!ev.touches || ev.touches.length > 1))
+      .on("zoom", (ev) => apply(ev.transform));
+    svg.call(el.__zoom).style("touch-action", "pan-y");
+    document.querySelectorAll(".zoombtns button").forEach((b) => b.addEventListener("click", () => {
+      const s = svg.transition().duration(300);
+      if (b.dataset.z === "in") s.call(el.__zoom.scaleBy, 1.8);
+      else if (b.dataset.z === "out") s.call(el.__zoom.scaleBy, 1 / 1.8);
+      else s.call(el.__zoom.transform, d3.zoomIdentity);
+    }));
+  }
+  el.__zoom.extent([[0, 0], [el.clientWidth, el.clientHeight]]).translateExtent([[0, 0], [el.clientWidth, el.clientHeight]]);
+  apply(d3.zoomTransform(svg.node()));
 }
 
 /* ---------- cards: one record -> HTML string ---------- */
@@ -993,10 +1040,41 @@ const MAPTEXT = {
 // exCard(): the explore map's card follows the layer being shown
 function exCard() {
   const el = document.getElementById("excard");
-  if (!selected && !selArea) { el.innerHTML = `<p class="muted">Tap a station or neighborhood.</p>`; return; }
-  el.innerHTML = exMode === "ghost" ? ghostCard(selArea)
-    : exMode === "cost" ? costCard() : exMode === "time" ? timeCard()
-    : exMode === "drive" ? carSafetyCard(selArea) : ctaSafetyCard(selected, selArea);
+  if (!exPick) { el.innerHTML = `<p class="muted">Tap a station or neighborhood on the map to read about it.</p>`; exLive(); return; }
+  const {s: st, a} = exPick;
+  // what the card shows follows the layer: crashes for the driving layer, ghost buses, trip numbers from
+  // your start for cost / time, otherwise CTA safety for that station and neighborhood
+  el.innerHTML = exMode === "ghost" ? ghostCard(a)
+    : exMode === "drive" ? carSafetyCard(a)
+    : ["cost", "time"].includes(exMode) ? exTripTo(a)
+    : ctaSafetyCard(st, a);
+  exLive();
+}
+// exTripTo(a): from your start to the tapped neighborhood, without changing your trip
+function exTripTo(a) {
+  if (!a) return "";
+  if (!selArea) return `<h3>${esc(a.name)}</h3><p class="muted">Pick a From on the left to see trips from there.</p>`;
+  if (a === selArea) return `<h3>${esc(a.name)}</h3><p class="muted">That's where you start.</p>`;
+  const T = tripFor(selArea, a), W = week(T);
+  if (!T || !W) return `<h3>${esc(a.name)}</h3><p class="muted">No trip data for this pair.</p>`;
+  return `<h3>From ${esc(selArea.name)} to ${esc(a.name)}</h3>
+    ${statBars([{label: "CTA", sub: "door to door", color: MODE.l.color, parts: [{v: T.transit, cls: "cta"}]},
+      {label: "Car", sub: "driving + parking", color: MODE.car.color, parts: [{v: T.drive, cls: "car"}, {v: T.car - T.drive, cls: "car2"}]}], (v) => `${Math.round(v)} min`, "minutes, one way")}
+    <p class="say">One car trip: <b>${usd(W.perTrip)}</b> (keeping, running, parking). One CTA fare: <b>${d3.format("$.2f")(T.fare)}</b>.</p>`;
+}
+// exLive(): your trip's numbers, under the pickers on the Explore page; they change as you change the trip
+function exLive() {
+  const el = document.getElementById("exlive"); if (!el) return;
+  const W = week();
+  if (!W) { el.innerHTML = `<p class="muted">Pick a From and a To to see your trip's numbers here.</p>`; return; }
+  const T = W.T, R = modeRisk();
+  const word = (p) => p >= 0.67 ? "less safe" : p <= 0.33 ? "safer" : "average";
+  const row = (name, cta, car, cls = "") => `<div class="lrow ${cls}"><span>${name}</span><b style="--c:${MODE.l.color}">${cta}</b><b style="--c:${MODE.car.color}">${car}</b></div>`;
+  el.innerHTML = `<p class="plabel">Your trip, live</p>
+    <div class="live"><div class="lrow head"><span></span><span>CTA</span><span>Car</span></div>
+    ${row("Time, each way", mins(T.transit), mins(T.car))}
+    ${row("Money, a week", usd(W.cta), usd(W.car))}
+    ${row("Safety", [R.l && "L " + word(R.l.p), R.bus && "Bus " + word(R.bus.p)].filter(Boolean).join(", ") || "can't judge", R.car ? word(R.car.p) : "can't judge", "words")}</div>`;
 }
 
 // render(): redraw everything that depends on the user's pick

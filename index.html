@@ -29,7 +29,8 @@
   <nav class="steps-nav" id="dash" aria-label="Story steps"></nav>
   <details class="menu"><summary aria-label="Menu">Menu</summary>
     <div class="menupanel"><p class="mtitle">Steps</p><div id="menusteps"></div>
-      <p class="mtitle">After the story</p><a href="#explore">Explore the map</a><a href="#method">Method and sources</a></div>
+      <p class="mtitle">After the story</p><a href="#explore">Explore the map</a><a href="#method">Method and sources</a>
+          <button type="button" class="startover" id="startover">↺ Start over</button></div>
   </details>
 </div></header>
 
@@ -59,6 +60,7 @@
       <p class="eyebrow">Your trip</p>
       <h2>Where do you start, and where do you go?</h2>
       <p class="hint">Type an address, choose an L station or a bus stop, or tap the map (first tap = From, second = To).</p>
+      <div id="pickers">
         <div class="picker" data-end="from">
           <p class="plabel"><i class="dot from"></i>From <span class="pval" id="pval-from">not set</span></p>
           <div class="ptabs" role="tablist">
@@ -100,6 +102,7 @@
           </div>
         </div>
       <button type="button" class="btn ghost reset" id="trip-reset">↺ Reset both</button>
+      </div>
       <div id="triproute"></div>
       <p class="small" id="pickmsg" aria-live="polite"></p>
       <p class="tiny muted">Address search: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Stations and stops: CTA GTFS, Nov 2026.</p>
@@ -203,24 +206,35 @@
 
 <div id="extra" hidden>
 <section id="explore" class="band explore">
-  <!-- Explore: laid out like the trip page. A wide info column on the left, the map filling the rest of the screen. -->
-  <div class="exside">
+  <!-- Explore: three columns. Left: your trip (the same From / To pickers as the trip page, moved here
+       while Explore is open) with its numbers. Middle: the map, which you can zoom and drag. Right: what
+       the map shows, and the card for the place you tap. Tapping the map never changes your trip. -->
+  <div class="extrip">
     <p class="eyebrow">After the story</p>
     <h2>Explore the map</h2>
-    <p class="hint">Every L station and neighborhood. Pick what to show, then tap a station or neighborhood to read about it. On the trip cost and CTA minutes layers, a tap picks a new destination from your start.</p>
+    <div id="expick"></div>
+    <div id="exlive" aria-live="polite"></div>
+  </div>
+  <div class="exmapwrap"><div class="fig" id="exmap"></div>
+    <div class="zoombtns" role="group" aria-label="Zoom the map">
+      <button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="reset">Whole city</button>
+    </div>
+    <p class="maphint">Scroll or pinch to zoom, drag to move. Tap a station or neighborhood to read about it.</p>
+  </div>
+  <div class="exside">
+    <p class="plabel">Show on the map</p>
     <div class="toggle" role="radiogroup" aria-label="Show on the map">
-      <button type="button" data-m="rate" aria-pressed="false">L per 100,000 entries</button>
-      <button type="button" data-m="incidents" aria-pressed="false">Total incidents</button>
-      <button type="button" data-m="bus" aria-pressed="false">Bus, by neighborhood</button>
-      <button type="button" data-m="drive" aria-pressed="false">Driving, by neighborhood</button>
+      <button type="button" data-m="rate" aria-pressed="false">L reports per 100,000 entries</button>
+      <button type="button" data-m="incidents" aria-pressed="false">L reports, total</button>
+      <button type="button" data-m="bus" aria-pressed="false">Bus reports, by neighborhood</button>
+      <button type="button" data-m="drive" aria-pressed="false">Serious crashes, by neighborhood</button>
       <button type="button" data-m="cost" aria-pressed="true">Car trip cost from your start</button>
       <button type="button" data-m="time" aria-pressed="false">CTA minutes from your start</button>
       <button type="button" data-m="ghost" aria-pressed="false">Ghost buses, by neighborhood</button>
     </div>
-    <div class="card" id="excard"><p class="muted">Tap a station.</p></div>
+    <div class="card" id="excard"></div>
     <p class="tiny muted">Per rider vs total: busy stations look more dangerous in raw counts than per rider. Grey stations had fewer than 10 incidents in the whole period and are not ranked.</p>
   </div>
-  <div class="exmapwrap"><div class="fig" id="exmap"></div></div>
 </section>
 
 <section id="method" class="band method"><div class="wrap col">
