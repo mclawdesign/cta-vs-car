@@ -92,9 +92,9 @@ function scoreRows(L) {
     });
   });
   L.rows.forEach((r) => {
-    const got = METRICS.filter((m) => r.sc[m.k] != null), w = d3.sum(got, (m) => care[m.k]);
+    const got = METRICS.filter((m) => r.sc[m.k] != null), w = d3.sum(got, (m) => care[m.k] ** 2);   // squared, like the verdict (1-5 slider: 1, 4, 9, 16, 25)
     // the flight gets no overall: with no safety data it would win just by skipping a test
-    r.overall = r.missing || r.spec || !w ? null : d3.sum(got, (m) => care[m.k] * r.sc[m.k]) / w;
+    r.overall = r.missing || r.spec || !w ? null : d3.sum(got, (m) => care[m.k] ** 2 * r.sc[m.k]) / w;
   });
   // real ways by overall score, then the flight, then anything without data
   return [...real.sort((a, b) => b.overall - a.overall), ...L.rows.filter((r) => r.spec && !r.missing), ...L.rows.filter((r) => r.missing)];
@@ -108,7 +108,7 @@ function drawScores(L) {
     <p class="lead">For what you care about, <b style="color:${MODE[best.mode].color}">${esc(best.name)}</b> scores highest on this trip.</p>
     <div class="scoreboard" role="table" aria-label="Scores out of 100 for each way of making this trip">
       <div class="scrow schead" role="row"><span role="columnheader"></span><span role="columnheader">Overall</span>
-        ${METRICS.map((m) => `<span role="columnheader">${m.name}<small>you care ${care[m.k]}/10</small></span>`).join("")}</div>
+        ${METRICS.map((m) => `<span role="columnheader">${m.name}<small>you care ${care[m.k]}/5</small></span>`).join("")}</div>
       ${rows.map((r) => r.missing ? `<div class="scrow" role="row"><span class="sname" role="cell" style="color:${MODE[r.mode].color}">${esc(r.name)}</span><span class="leg" role="cell">${esc(r.missing)}</span></div>` : `
       <div class="scrow${r.spec ? " specrow" : ""}" role="row">
         <span class="sname" role="cell" style="color:${MODE[r.mode].color}">${esc(r.name)}${r.spec ? `<small class="wip">Work in progress</small>` : ""}</span>
@@ -198,7 +198,7 @@ function renderBeyond() {
     ${Rd && ride.meta && ride.meta.formula ? `<li><b>Rideshare</b>: priced with Lyft's published Chicago rate card ($1.77 + $0.81 a mile + $0.29 a minute + $2.65 service fee + $0.65 City fee, lyft.com/pricing/CHI, checked 11 Dec 2026), on the car's route and rush-hour driving time. Surge pricing, tips, airport surcharges and waiting for a pickup aren't included, so real trips often cost more. Safety uses the car's crash rate: same roads.</li>` : ""}
     ${Rd && !(ride.meta && ride.meta.formula) ? `<li><b>Rideshare</b>: the average real trip between these two neighborhoods on weekday mornings (${esc((ride.meta && ride.meta.window) || "")}), City of Chicago data. The City rounds fares to $2.50 and tips to $1. Waiting for a pickup isn't recorded.${Rd.Rd.est ? " Few trips go between these two areas, so this one is estimated from the city-wide price per mile." : ""} Safety uses the car's crash rate: same roads.</li>` : ""}
 
-    <li><b>Scores</b>: for each of time, cost and safety, the best of CTA, car, bike and rideshare on this trip scores 100 and the worst scores 0; the rest sit in between. The overall score weights the three by how much you care about each (About you page). A score only compares these ways on this trip; it isn't a grade for the city.</li>
+    <li><b>Scores</b>: for each of time, cost and safety, the best of CTA, car, bike and rideshare on this trip scores 100 and the worst scores 0; the rest sit in between. The overall score weights the three by how much you care about each (About you page), squared like the verdict, so a 5 counts 25 times as much as a 1. A score only compares these ways on this trip; it isn't a grade for the city.</li>
     <li><b>Mix your week</b>: CTA fares stop at the 7-day pass; Divvy uses single rides or an Annual membership, whichever is cheaper; the car's month includes owning it, so it costs the same however few trips you drive.</li></ul>`);
 }
 
