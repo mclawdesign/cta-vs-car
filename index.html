@@ -12,7 +12,7 @@
 <body>
 <!--
   HOW THIS PAGE IS BUILT
-  The story is a "deck": nine full-screen <section class="page"> elements side by side; js/pages.js slides
+  The story is a "deck": ten full-screen <section class="page"> elements side by side; js/pages.js slides
   the row sideways so one fills the screen. The header has a step menu to jump to any step.
   Each page has data-mode: when a page with a .mapslot opens, pages.js moves the one story map (#mapwrap) into it
   and tells main.js which map to draw. Pages without a .mapslot have no map.
@@ -47,7 +47,7 @@
         <div><b>Time</b>Door to door on a weekday morning, including the wait and finding a parking space.</div>
         <div><b>Money</b>What one trip really costs, including keeping the car (not buying it), not just the gas.</div>
       </div>
-      <p class="steps">9 pages, about 6 minutes: your trip → what you care about → safety → time → money → your verdict → other ways.</p>
+      <p class="steps">10 pages, about 7 minutes: your trip → what you care about → safety → time → money → your verdict → other ways → a new idea.</p>
     </div>
     <div class="nav"><span></span><button class="btn" data-go="next">Check my trip →</button></div>
   </section>
@@ -168,7 +168,7 @@
     <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">Other ways →</button></div>
   </section>
 
-  <!-- 7b. Other ways: bike, rideshare and a work-in-progress low-altitude flight, for the same trip (js/beyond.js) -->
+  <!-- 7b. Other ways: bike and rideshare for the same trip (js/beyond.js) -->
   <section class="page beyond" id="other-ways" data-title="Other ways">
     <div class="body">
       <p class="eyebrow">Beyond car or CTA</p>
@@ -179,6 +179,32 @@
       <p class="lead">Most people don't pick one way for every trip. Split your trips a week, and compare the mix with buying a car.</p>
       <div id="bey-mix" class="mix"></div>
       <div id="bey-fine"></div>
+    </div>
+    <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">A new idea →</button></div>
+  </section>
+
+  <!-- 7c. A new idea: low-altitude flight, from Roger's CSI project. Work in progress, no data (js/beyond.js renderFly) -->
+  <section class="page fly" id="new-idea" data-title="A new idea">
+    <div class="body">
+      <p class="eyebrow">A new idea · <span class="wip">Work in progress</span></p>
+      <h2>What if you could fly across town?</h2>
+      <p class="lead">The L was built to bring people downtown. Getting <em>across</em> town, say from Logan Square to Hyde Park, often means riding into the Loop and back out. For eighty years Chicago has tried to build crosstown lines, and the plans keep stalling on what they take from neighborhoods and what they cost.</p>
+      <p class="lead">This is a different idea: passenger drones that fly short hops between a few hubs, built on CTA stations the city already runs. It isn't real, and none of its numbers are measured. It's here for you to explore.</p>
+      <ol class="flysteps">
+        <li><b>Hubs on stations you already use.</b> A hub sits on a big CTA station, over its parking lot. You arrive by train or bus, fly to another hub, and carry on by CTA.</li>
+        <li><b>Neighborhoods set the rules.</b> Every neighborhood under a route sets which blocks a flight may cross, quiet hours with no flights, and a daily budget of flights, visible to residents.</li>
+        <li><b>Full seats keep the fare down.</b> Pooled seats and one coordination rule (dispatch, hold or rebook) keep each aircraft full without long waits or broken connections.</li>
+      </ol>
+      <h3 class="disp mixhead">Try it on your trip</h3>
+      <div id="fly-try"></div>
+      <h3 class="disp mixhead">Still open</h3>
+      <ul class="dashed">
+        <li><b>Speed and timetable.</b> How fast, how often, and how long boarding takes are still being designed.</li>
+        <li><b>Safety and noise.</b> There's no data yet, so this idea never counts in your verdict.</li>
+        <li><b>Who can afford it.</b> If a flight costs more than a rideshare, it serves the few. The goal is to price it under one.</li>
+        <li><b>Where the hubs go.</b> Candidates so far: Logan Square, Belmont and Roosevelt. This site's travel data is meant to help choose.</li>
+      </ul>
+      <p class="small muted">From Roger Law's Complex Systems Innovation project, "Coordinating the Connection" (IIT Institute of Design, Fall 2026).</p>
     </div>
     <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">What we can't see →</button></div>
   </section>
