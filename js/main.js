@@ -601,7 +601,9 @@ const ANCHORS = {
   nsc: "National Safety Council, Injury Facts, \"Deaths by transportation mode\": over the last 10 years the death rate per passenger mile in cars and other passenger vehicles was over 70 times that of buses and 20 times that of passenger trains (US).",
   wage: 17.05, wageSource: "Chicago minimum wage from July 1, 2026: $17.05 an hour (City of Chicago, via ABC7 Chicago)"
 };
-const MODE = {l: {name: "L train", the: "the L", color: "#1fb39a"}, bus: {name: "Bus", the: "the bus", color: "#5b8def"}, car: {name: "Car", the: "driving", color: "#d07c12"}};
+// Mode colours (Roger, 2026-12-11): the Chicago flag's light blue for the CTA, its red for the car.
+// The bus is a paler blue so it reads as "CTA" but stays apart from the L. Keep in step with --l/--bus/--car in style.css.
+const MODE = {l: {name: "L train", the: "the L", color: "#41B6E6"}, bus: {name: "Bus", the: "the bus", color: "#A9DEF5"}, car: {name: "Car", the: "driving", color: "#E4002B"}};
 // pctRank(vals, v): share of values strictly below v (0 = lowest in the city, 1 = highest)
 const pctRank = (vals, v) => { const ok = vals.filter((x) => x != null); return ok.length ? ok.filter((x) => x < v).length / ok.length : null; };
 
