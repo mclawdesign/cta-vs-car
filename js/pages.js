@@ -78,7 +78,11 @@ function go(i) {
 }
 
 // openExtra(id): show the explore map + method and scroll to the part asked for
+// The From / To pickers move into Explore while it is open (one set of pickers, so they never disagree),
+// and move back to the trip page when the story comes back.
+const pickers = document.getElementById("pickers"), pickHome = pickers.parentNode, pickNext = pickers.nextSibling;
 function openExtra(id) {
+  document.getElementById("expick").appendChild(pickers);
   extra.hidden = false;
   document.body.classList.add("extra-open");
   document.getElementById(id).scrollIntoView({block: "start"});
@@ -87,6 +91,7 @@ function openExtra(id) {
 
 // closeExtra(): back to the clean story, nothing below it
 function closeExtra() {
+  pickHome.insertBefore(pickers, pickNext);
   extra.hidden = true;
   document.body.classList.remove("extra-open");
 }
@@ -135,3 +140,10 @@ if (["explore", "method"].includes(location.hash.slice(1))) openExtra(location.h
 // the data loads after this file runs: once it has, re-check a deep link past the trip page (#safety with no trip -> trip page)
 const recheck = setInterval(() => { if (window.tripAPI && window.tripAPI.stations().length) { clearInterval(recheck); if (cur > tripAt) go(cur); } }, 200);
 }
+
+// Start over (header Menu): forget the trip and the sliders, and go back to the cover with a clean map
+document.getElementById("startover").addEventListener("click", () => {
+  try { sessionStorage.clear(); } catch (e) {}
+  location.hash = "#cover";
+  location.reload();
+});
