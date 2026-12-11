@@ -4,25 +4,32 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car or CTA?</title>
-<meta name="claude:search" content="A page-by-page data story about whether a newcomer to Chicago should buy a car or ride transit. Pick your start and destination on a full-screen map, by address, L station or bus stop, say how often you travel and what matters to you, then flip through one page each on safety, time, money and a verdict, with Back and Next buttons. After the story, open the full explore map. Black background, white type, CTA line colours.">
+<meta name="claude:search" content="A page-by-page data story about whether a newcomer to Chicago should buy a car or ride transit. Pick your start and destination on a full-screen map, by address, L station or bus stop, say how often you travel and what matters to you, then flip through one page each on safety, time, money and a verdict, with Back and Next buttons. After the story, open the full explore map. Black background, warm white type, very large condensed headlines, Chicago-flag blue and red for the data.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <!--
   HOW THIS PAGE IS BUILT
-  The story is a "deck": eight full-screen <section class="page"> elements, one shown at a time (js/pages.js).
+  The story is a "deck": eight full-screen <section class="page"> elements side by side; js/pages.js slides
+  the row sideways so one fills the screen. The header has a step menu to jump to any step.
   Each page has data-mode: when a page with a .mapslot opens, pages.js moves the one story map (#mapwrap) into it
   and tells main.js which map to draw. Pages without a .mapslot have no map.
   main.js fills the cards (#card-safety-sum, #card-time ...) and never needs to know about pages.
   #extra (explore map + method) stays hidden until the story ends or the header menu opens it.
 -->
+<!-- loading screen: js/loader.js counts the data files as they arrive, then lifts this away -->
+<div id="load" aria-hidden="true"><span class="disp" id="loadn">000</span><p>Loading Chicago: stations, routes, trips</p></div>
+
 <header class="top"><div class="wrap">
   <a class="brand" href="#cover">Car or CTA?</a>
-  <nav class="dash" id="dash" aria-label="Story pages"></nav>
+  <span class="count" aria-live="polite"><b id="countn">01</b> // <span id="counttot">08</span></span>
+  <!-- step menu: every step by name; jump to any one (pages.js fills it from the pages' data-title) -->
+  <nav class="steps-nav" id="dash" aria-label="Story steps"></nav>
   <details class="menu"><summary aria-label="Menu">Menu</summary>
-    <div class="menupanel"><a href="#explore">Explore the map</a><a href="#method">Method and sources</a><a href="#cover">Back to the story</a></div>
+    <div class="menupanel"><p class="mtitle">Steps</p><div id="menusteps"></div>
+      <p class="mtitle">After the story</p><a href="#explore">Explore the map</a><a href="#method">Method and sources</a></div>
   </details>
 </div></header>
 
@@ -32,7 +39,7 @@
   <section class="page cover" id="cover" data-title="Cover">
     <div class="body">
       <p class="eyebrow">A Chicago reality check for newcomers</p>
-      <h1>Do you <em>need</em> a car in Chicago?</h1>
+      <h1 class="disp"><span>Do you <em>need</em></span> <span class="r">a car in</span> <span>Chicago?</span></h1>
       <p class="lead">Pick one trip you'll really make. We compare the ways to get there with city data, on three things:</p>
       <div class="myths">
         <div><b>Safety</b>Counted per rider or per mile, not as raw totals: a busy place isn't automatically a dangerous one.</div>
@@ -96,7 +103,7 @@
       <p class="small" id="pickmsg" aria-live="polite"></p>
       <p class="tiny muted">Address search: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Stations and stops: CTA GTFS, Nov 2026.</p>
       <datalist id="stationlist"></datalist><datalist id="arealist"></datalist><datalist id="routelist"></datalist>
-      <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
+      <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">About you →</button></div>
     </div>
   </section>
 
@@ -117,7 +124,7 @@
         <p class="ends"><span>not at all</span><span>a lot</span></p>
       </fieldset>
     </div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
+    <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">Safety →</button></div>
   </section>
 
   <!-- 4. Safety for your trip: L / bus / car strips; station and driving detail folded away -->
@@ -128,7 +135,7 @@
       <details class="more"><summary>Your L station and bus stop, in detail</summary><div class="card" id="card-safety"></div></details>
       <details class="more"><summary>Driving where you live, in detail</summary><div class="card" id="card-safety-car"></div></details>
     </div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Time →</button></div>
+    <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">Time →</button></div>
   </section>
 
   <!-- 5. Time -->
@@ -138,13 +145,13 @@
       <p class="lead">Safety is what most people get wrong. Time and money they already know: driving is usually faster, the CTA usually cheaper. Here is by how much.</p>
       <div class="card" id="card-time"></div>
     </div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Money →</button></div>
+    <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">Money →</button></div>
   </section>
 
   <!-- 6. Money -->
   <section class="page money" id="money" data-title="Money">
     <div class="body"><p class="eyebrow">Money</p><div class="card" id="card-cost"></div></div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">So? →</button></div>
+    <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">Verdict →</button></div>
   </section>
 
   <!-- 7. Verdict: the trade-off -->
@@ -155,7 +162,7 @@
       <details class="more"><summary>The numbers behind it: what each hour driving saves costs you</summary><div class="card" id="card-tradeoff"></div></details>
       <p class="note">There's no single right answer: it depends on what your time is worth to you, and who bears the risk of the choice.</p>
     </div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">One more thing →</button></div>
+    <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">What we can't see →</button></div>
   </section>
 
   <!-- 8. Who this leaves out (data feminism) -->
@@ -171,7 +178,7 @@
       </ul>
       <p class="small"><a href="#method">Every assumption, and which way it leans ↓</a></p>
     </div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><a class="btn" href="#explore">Explore the map →</a></div>
+    <div class="nav"><button class="btn ghost" data-go="prev">Back</button><a class="btn" href="#explore">Explore the map →</a></div>
   </section>
 
 </main>
@@ -241,6 +248,7 @@
 </div></section>
 </div>
 
+<script src="js/loader.js"></script>
 <script src="js/vendor/d3.min.js"></script>
 <script src="js/main.js"></script>
 <script src="js/picker.js"></script>
