@@ -15,7 +15,7 @@ Run on a computer with Java 21 and `pip install r5py geopandas`:
   python3 pipeline/build_legs.py chicago.osm.pbf google_transit.zip
 """
 import sys, json, zipfile, tempfile, os, datetime, csv, io
-import geopandas as gpd, r5py
+import pandas as pd, geopandas as gpd, r5py
 from shapely.geometry import Point
 
 osm, gtfs = sys.argv[1:3]
@@ -36,27 +36,33 @@ with zipfile.ZipFile(gtfs) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATE
               for r in csv.DictReader(io.TextIOWrapper(src.open("routes.txt"), encoding="utf-8-sig"))}
 
 net = r5py.TransportNetwork(osm, [tmp])
-it = r5py.DetailedItineraries(net, origins=pts, destinations=pts, departure=DEPART,
-                              transport_modes=[r5py.TransportMode.TRANSIT, r5py.TransportMode.WALK],
-                              snap_to_network=True)
-df = it.drop(columns="geometry")
-df = df[df.from_id != df.to_id]
-
-legs = {}
-for (f, t), g in df.groupby(["from_id", "to_id"]):
-    # R5 can return several options; keep the quickest one
-    opt = min(g.groupby("option"), key=lambda kv: (kv[1].travel_time.sum() + kv[1].wait_time.sum()))[1]
-    out = []
-    for _, r in opt.sort_values("segment").iterrows():
-        mode = str(r.transport_mode).split(".")[-1].lower()
-        mode = "rail" if mode in ("rail", "subway", "tram") else "bus" if mode == "bus" else "walk"
-        m = (r.travel_time + r.wait_time).total_seconds() / 60
-        line = routes.get(str(r.route), str(r.route)) if mode != "walk" else ""
-        if out and out[-1][0] == "walk" and mode == "walk":      # merge back-to-back walks
-            out[-1][2] += m
-            continue
-        out.append([mode, line, m])
-    legs[f"{f}-{t}"] = [[a, b, round(c)] for a, b, c in out if round(c) > 0 or a != "walk"]
-
-json.dump({"ids": ids, "depart": DEPART.isoformat(), "legs": legs}, open("data/legs.json", "w"), separators=(",", ":"))
-print(len(legs), "pairs")
+OUT = "data/legs.json"
+# one origin at a time (77 small batches): progress shows, and a stopped run carries on where it left off
+legs = json.load(open(OUT))["legs"] if os.path.exists(OUT) else {}
+for k, (_, o) in enumerate(pts.iterrows()):
+    if all(f"{o.id}-{d}" in legs or d == o.id for d in ids):
+        continue
+    # destinations in groups of 3: routing many at once runs out of Java memory
+    dests = pts[pts.id != o.id]
+    parts = [r5py.DetailedItineraries(net, origins=pts[pts.id == o.id], destinations=dests.iloc[i:i + 3],
+                                      departure=DEPART, departure_time_window=datetime.timedelta(minutes=1),
+                                      transport_modes=[r5py.TransportMode.TRANSIT, r5py.TransportMode.WALK],
+                                      snap_to_network=True).drop(columns="geometry")
+             for i in range(0, len(dests), 3)]
+    df = pd.DataFrame(pd.concat(parts))
+    for (f, t), g in df.groupby(["from_id", "to_id"]):
+        # R5 can return several options; keep the quickest one
+        opt = min(g.groupby("option"), key=lambda kv: (kv[1].travel_time.sum() + kv[1].wait_time.sum()))[1]
+        out = []
+        for _, r in opt.sort_values("segment").iterrows():
+            mode = str(r.transport_mode).split(".")[-1].lower()
+            mode = "rail" if mode in ("rail", "subway", "tram") else "bus" if mode == "bus" else "walk"
+            m = ((r.travel_time if pd.notna(r.travel_time) else pd.Timedelta(0)) + (r.wait_time if pd.notna(r.wait_time) else pd.Timedelta(0))).total_seconds() / 60
+            line = routes.get(str(r.route), str(r.route)) if mode != "walk" else ""
+            if out and out[-1][0] == "walk" and mode == "walk":      # merge back-to-back walks
+                out[-1][2] += m
+                continue
+            out.append([mode, line, m])
+        legs[f"{f}-{t}"] = [[a, b, round(c)] for a, b, c in out if round(c) > 0 or a != "walk"]
+    json.dump({"ids": ids, "depart": DEPART.isoformat(), "legs": legs}, open(OUT, "w"), separators=(",", ":"))
+    print(f"{k + 1}/77 origins, {len(legs)} pairs", flush=True)
