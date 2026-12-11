@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car or CTA?</title>
-<meta name="claude:search" content="A page-by-page data story about whether a newcomer to Chicago should buy a car or ride transit. Pick your start and destination on a big map, say how you travel, guess first, then flip through one page each on a misleading crime map, safety, time, money and a verdict, with Back and Next buttons. After the story, scroll down to explore the full map. Black background, white type, CTA line colours.">
+<meta name="claude:search" content="A page-by-page data story about whether a newcomer to Chicago should buy a car or ride transit. Pick your start and destination on a full-screen map, by address, L station or bus stop, say how often you travel and what matters to you, then flip through one page each on safety, time, money and a verdict, with Back and Next buttons. After the story, open the full explore map. Black background, white type, CTA line colours.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -12,15 +12,18 @@
 <body>
 <!--
   HOW THIS PAGE IS BUILT
-  The story is a "deck": ten <section class="page"> elements, one shown at a time (js/pages.js).
+  The story is a "deck": eight full-screen <section class="page"> elements, one shown at a time (js/pages.js).
   Each page has data-mode: when a page with a .mapslot opens, pages.js moves the one story map (#mapwrap) into it
   and tells main.js which map to draw. Pages without a .mapslot have no map.
   main.js fills the cards (#guess, #card-safety-sum, #card-time ...) and never needs to know about pages.
-  Below the deck: the explore map and the method, as one ordinary scrolling page.
+  #extra (explore map + method) stays hidden until the story ends or the header menu opens it.
 -->
 <header class="top"><div class="wrap">
   <a class="brand" href="#cover">Car or CTA?</a>
   <nav class="dash" id="dash" aria-label="Story pages"></nav>
+  <details class="menu"><summary aria-label="Menu">Menu</summary>
+    <div class="menupanel"><a href="#explore">Explore the map</a><a href="#method">Method and sources</a><a href="#cover">Back to the story</a></div>
+  </details>
 </div></header>
 
 <main class="wrap deck" id="deck">
@@ -40,25 +43,59 @@
     <div class="nav"><span></span><button class="btn" data-go="next">Check my trip →</button></div>
   </section>
 
-  <!-- 2. Your trip: the map IS the page (tall, on the left). Tap once for From, again for To; Reset starts over. -->
+  <!-- 2. Your trip: the map fills the screen; the picker floats over it on the right.
+       Pick From and To by address, by L line + station, by bus route + stop, or by tapping the map. -->
   <section class="page trip" id="trip" data-title="Your trip" data-mode="pick">
-    <div class="tripgrid">
-      <div class="mapslot"></div>
-      <div class="pickside">
-        <p class="eyebrow">Your trip</p>
-        <h2>Where do you start, and where do you go?</h2>
-        <p class="hint">Tap the map: <b class="from">first tap = From</b>, <b class="to">second tap = To</b>. Or type an address.</p>
-        <form id="addr-from-form" class="addr"><label for="addr-from"><i class="dot from"></i>From</label>
-          <span class="row"><input id="addr-from" list="stationlist" autocomplete="off" placeholder="Address, L station or area"><button type="submit">Find</button></span></form>
-        <form id="addr-to-form" class="addr"><label for="addr-to"><i class="dot to"></i>To</label>
-          <span class="row"><input id="addr-to" list="arealist" autocomplete="off" placeholder="e.g. The Loop"><button type="submit">Find</button></span></form>
-        <button type="button" class="btn ghost reset" id="trip-reset">↺ Reset both</button>
-        <p class="small" id="pickmsg" aria-live="polite"></p>
-        <p class="tiny muted">Address search: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Nearest L station within a 15-minute walk, nearest bus stop and bus routes within 500 m (CTA GTFS, Nov 2026).</p>
-        <datalist id="stationlist"></datalist>
-        <datalist id="arealist"></datalist>
-        <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
-      </div>
+    <div class="mapslot"></div>
+    <div class="pickside">
+      <p class="eyebrow">Your trip</p>
+      <h2>Where do you start, and where do you go?</h2>
+      <p class="hint">Type an address, choose an L station or a bus stop, or tap the map (first tap = From, second = To).</p>
+        <div class="picker" data-end="from">
+          <p class="plabel"><i class="dot from"></i>From <span class="pval" id="pval-from">not set</span></p>
+          <div class="ptabs" role="tablist">
+            <button type="button" role="tab" data-tab="addr" aria-selected="true">Address</button>
+            <button type="button" role="tab" data-tab="l" aria-selected="false">L station</button>
+            <button type="button" role="tab" data-tab="bus" aria-selected="false">Bus stop</button>
+          </div>
+          <div class="ptab" data-tab="addr">
+            <form id="addr-from-form" class="addr"><label class="sr" for="addr-from">From: address</label>
+              <span class="row"><input id="addr-from" list="stationlist" autocomplete="off" placeholder="Address, L station or area"><button type="submit">Find</button></span></form>
+          </div>
+          <div class="ptab" data-tab="l" hidden>
+            <div class="lines" role="group" aria-label="L line"></div>
+            <select class="stsel" aria-label="From: L station"><option value="">Pick a line first</option></select>
+          </div>
+          <div class="ptab" data-tab="bus" hidden>
+            <span class="row"><input class="routein" list="routelist" inputmode="numeric" placeholder="Bus route, e.g. 9 or 66" aria-label="From: bus route"></span>
+            <select class="stopsel" aria-label="From: bus stop"><option value="">Type a route first</option></select>
+          </div>
+        </div>
+        <div class="picker" data-end="to">
+          <p class="plabel"><i class="dot to"></i>To <span class="pval" id="pval-to">not set</span></p>
+          <div class="ptabs" role="tablist">
+            <button type="button" role="tab" data-tab="addr" aria-selected="true">Address</button>
+            <button type="button" role="tab" data-tab="l" aria-selected="false">L station</button>
+            <button type="button" role="tab" data-tab="bus" aria-selected="false">Bus stop</button>
+          </div>
+          <div class="ptab" data-tab="addr">
+            <form id="addr-to-form" class="addr"><label class="sr" for="addr-to">To: address</label>
+              <span class="row"><input id="addr-to" list="arealist" autocomplete="off" placeholder="e.g. The Loop"><button type="submit">Find</button></span></form>
+          </div>
+          <div class="ptab" data-tab="l" hidden>
+            <div class="lines" role="group" aria-label="L line"></div>
+            <select class="stsel" aria-label="To: L station"><option value="">Pick a line first</option></select>
+          </div>
+          <div class="ptab" data-tab="bus" hidden>
+            <span class="row"><input class="routein" list="routelist" inputmode="numeric" placeholder="Bus route, e.g. 9 or 66" aria-label="To: bus route"></span>
+            <select class="stopsel" aria-label="To: bus stop"><option value="">Type a route first</option></select>
+          </div>
+        </div>
+      <button type="button" class="btn ghost reset" id="trip-reset">↺ Reset both</button>
+      <p class="small" id="pickmsg" aria-live="polite"></p>
+      <p class="tiny muted">Address search: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Stations and stops: CTA GTFS, Nov 2026.</p>
+      <datalist id="stationlist"></datalist><datalist id="arealist"></datalist><datalist id="routelist"></datalist>
+      <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
     </div>
   </section>
 
@@ -67,10 +104,10 @@
     <div class="body narrow">
       <p class="eyebrow">About you</p>
       <h2>Tell us how you'd travel, and what matters to you.</h2>
-      <p class="lead">You're new to Chicago and don't own a car yet. Every number in the story uses these.</p>
-      <fieldset class="habits"><legend>How you'd travel</legend>
-        <label><span>Trips a week</span><input type="range" id="h-trips" min="2" max="14" step="2" value="10"><b id="h-trips-v">10</b></label>
-        <label><span>Hours parked each time, if you drove</span><input type="range" id="h-hours" min="1" max="10" value="8"><b id="h-hours-v">8</b></label>
+      <p class="lead">You're new to Chicago and don't own a car yet. Every number from here on uses these.</p>
+      <fieldset class="habits"><legend>How often you'd make this trip</legend>
+        <label class="num"><span>One-way trips between these two places in a week<small>Going and coming back counts as 2. Five days there and back = 10.</small></span>
+          <input type="number" id="h-trips" min="1" max="28" step="1" value="10" inputmode="numeric"></label>
       </fieldset>
       <fieldset class="habits care"><legend>How much do you care about…</legend>
         <label><span>Time</span><input type="range" id="c-time" min="0" max="10" value="5"><b id="c-time-v">5</b></label>
@@ -82,28 +119,7 @@
     <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
   </section>
 
-  <!-- 4. Guess first: the reader commits before seeing data (guessCard in main.js) -->
-  <section class="page guesspage" id="guess-first" data-title="Guess first">
-    <div class="body"><p class="eyebrow">Before any numbers</p><div id="guess"></div></div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Show me →</button></div>
-  </section>
-
-  <!-- 5. The map that lies: counts vs rates. The only dark page. -->
-  <section class="page dark lie" id="lie" data-title="The map that lies" data-mode="count">
-    <div class="liegrid">
-      <div>
-        <p class="eyebrow">A map you've probably seen</p>
-        <h2>The "most dangerous" L stations are mostly the busiest ones.</h2>
-        <p class="lead">Size every station by the crimes reported there, and Roosevelt, Jackson and State/Lake look like the worst places in the city. Now divide by how many people walked through each one.</p>
-        <div class="switch" role="radiogroup" aria-label="Size stations by">
-          <button type="button" role="radio" aria-checked="true" data-mode="count">Total reports</button>
-          <button type="button" role="radio" aria-checked="false" data-mode="safety-cta">Per 100,000 riders</button>
-        </div>
-      </div>
-      <div class="mapslot"></div>
-    </div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Now, your trip →</button></div>
-  </section>
+  <div id="guess" hidden></div>
 
   <!-- 6. Safety for your trip: L / bus / car strips; station and driving detail folded away -->
   <section class="page safety" id="safety" data-title="Safety">
@@ -156,15 +172,15 @@
       </ul>
       <p class="small"><a href="#method">Every assumption, and which way it leans ↓</a></p>
     </div>
-    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><a class="btn" href="#explore">Explore the map ↓</a></div>
+    <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><a class="btn" href="#explore">Explore the map →</a></div>
   </section>
 
-  <p class="downhint"><a href="#explore">After the story: explore every station and neighborhood ↓</a></p>
 </main>
 
 <!-- The one story map. pages.js moves it into the .mapslot of the page on screen. -->
 <div id="mapwrap" class="mapwrap" hidden><div class="fig" id="storymap"></div><p class="maplabel" id="maplabel"></p></div>
 
+<div id="extra" hidden>
 <section id="explore" class="band explore"><div class="wrap">
   <h2>Explore the map</h2>
   <p class="muted">Every L station and neighborhood. Switch between per-rider and total to see how busy stations look more dangerous than they are. Grey stations had fewer than 10 incidents in the whole period and are not ranked. Tap a station or neighborhood to open its card.</p>
@@ -199,9 +215,11 @@
   <div id="methodtext" class="small muted"></div>
   <p class="small"><a href="#cover">↑ Back to the start of the story</a></p>
 </div></section>
+</div>
 
 <script src="js/vendor/d3.min.js"></script>
 <script src="js/main.js"></script>
+<script src="js/picker.js"></script>
 <script src="js/pages.js"></script>
 </body>
 </html>

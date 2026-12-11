@@ -38,21 +38,29 @@ p{margin:0 0 1em}
 
 /* ---------- 2. header with progress dashes ---------- */
 .top{position:sticky;top:0;z-index:20;background:rgba(0,0,0,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;height:56px}
+.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;height:56px;max-width:none}
+.top .dash{margin-left:auto}
 .brand{font-family:var(--display);font-weight:700;text-decoration:none;white-space:nowrap}
 .dash{display:flex;gap:5px}
 .dash button{width:24px;height:24px;padding:10px 0;border:0;background:none;cursor:pointer}
 .dash button::before{content:"";display:block;height:4px;border-radius:2px;background:var(--faint)}
 .dash button.on::before{background:var(--ink)}
-@media (max-width:480px){.dash button{width:16px}}
+@media (max-width:480px){.dash button{width:14px}}
+.menu{position:relative}
+.menu summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;padding:0 14px;border:1px solid var(--faint);border-radius:999px;font-size:14px}
+.menu summary::-webkit-details-marker{display:none}
+.menu[open] summary{background:var(--ink);color:#000}
+.menupanel{position:absolute;right:0;top:48px;min-width:220px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;z-index:30}
+.menupanel a{display:block;padding:10px 12px;border-radius:8px;text-decoration:none;white-space:nowrap}
+.menupanel a:hover{background:var(--surface-2)}
 
 /* ---------- 3. the deck: one page (card) at a time ---------- */
-.deck{padding-top:8px;padding-bottom:16px}
-.page{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:18px;
-  padding:clamp(20px,3.5vw,40px);min-height:min(calc(100vh - 110px),780px);animation:pagein .3s ease}
+.deck{max-width:none;padding:0}
+.page{display:flex;flex-direction:column;min-height:calc(100vh - 57px);min-height:calc(100dvh - 57px);
+  padding:clamp(22px,4vw,56px) max(5vw,16px);max-width:1280px;margin:0 auto;animation:pagein .3s ease}
 @keyframes pagein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.page{animation:none}}
-.page>.body{flex:1;display:flex;flex-direction:column;justify-content:center}
+.page>.body{flex:1;display:flex;flex-direction:column;justify-content:center;width:100%}
 .narrow{max-width:600px;margin-inline:auto;width:100%}
 .nav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:24px}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;border-radius:999px;border:0;cursor:pointer;
@@ -68,22 +76,36 @@ p{margin:0 0 1em}
 .myths b{display:block;color:var(--ink);font-family:var(--display);font-size:18px;margin-bottom:4px}
 
 /* page 2: your trip. The map is the page: full width, most of the screen height. */
-.page.trip{padding:14px}
-.tripgrid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:24px;flex:1}
-.pickside{display:flex;flex-direction:column;gap:14px;padding:16px 10px 6px 0}
-.pickside h2{font-size:clamp(26px,2.8vw,34px);margin:0}
-.pickside .nav{margin-top:auto}
-.hint{color:var(--ink-2);font-size:15px;margin:0}
-.hint .from{color:var(--from)}.hint .to{color:var(--to)}
+.page.trip{position:relative;max-width:none;padding:0;height:calc(100vh - 57px);height:calc(100dvh - 57px);min-height:560px}
+.trip .mapslot{position:absolute;inset:0}
+.pickside{position:absolute;top:16px;right:16px;bottom:16px;width:min(400px,40vw);overflow-y:auto;display:flex;flex-direction:column;gap:12px;
+  background:rgba(12,12,12,.92);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:16px;padding:20px}
+.pickside h2{font-size:clamp(24px,2.4vw,30px);margin:0}
+.pickside .nav{margin-top:auto;padding-top:8px}
+.hint{color:var(--ink-2);font-size:14px;margin:0}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;border:2px solid}
 .dot.from{border-color:var(--from)}.dot.to{border-color:var(--to)}
-.reset{min-height:44px;align-self:flex-start}
+.reset{min-height:40px;align-self:flex-start}
+.picker{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.plabel{margin:0;font-weight:600;display:flex;align-items:center;gap:4px}
+.pval{font-weight:400;color:var(--ink-2);margin-left:auto;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.ptabs{display:flex;gap:4px;background:var(--surface-2);border-radius:999px;padding:3px}
+.ptabs button{flex:1;border:0;background:none;color:var(--ink-2);min-height:36px;border-radius:999px;cursor:pointer;font-size:14px}
+.ptabs button[aria-selected=true]{background:var(--ink);color:#000;font-weight:600}
+.lines{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.lines button{border:2px solid var(--c);background:none;color:var(--ink);border-radius:999px;min-height:36px;padding:0 12px;cursor:pointer;font-size:14px}
+.lines button[aria-pressed=true]{background:var(--c);color:#000;font-weight:600}
+.ptab select,.ptab .routein{width:100%;height:44px;padding:0 12px;font-size:16px;background:var(--surface-2);color:var(--ink);border:1px solid var(--faint);border-radius:10px}
+.ptab .row{display:flex;margin-bottom:8px}
+.nudge{animation:nudge .4s}
+@keyframes nudge{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){.nudge{animation:none;outline:2px solid var(--hi)}}
 .mapslot{display:flex;flex-direction:column;min-height:0;flex:1}
-.mapwrap{flex:1;display:flex;flex-direction:column;background:#070707;border:1px solid var(--line);border-radius:14px;padding:4px}
-.mapwrap .maplabel{color:var(--muted);font-size:13px;margin:6px 10px 4px;min-height:1.4em}
+.mapwrap{flex:1;display:flex;flex-direction:column;height:100%}
+.mapwrap .maplabel{position:absolute;left:16px;bottom:10px;max-width:min(520px,50%);color:var(--muted);font-size:13px;margin:0;pointer-events:none}
 .fig{position:relative;min-height:340px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
-#storymap{flex:1;min-height:max(520px,calc(100vh - 150px))}
+#storymap{flex:1;min-height:0;height:100%;margin-right:min(430px,42vw)}
 .addr{margin:0}
 .addr label{display:flex;align-items:center;font-size:13px;color:var(--muted);margin-bottom:4px}
 .addr .row{display:flex;gap:8px}
@@ -100,6 +122,9 @@ p{margin:0 0 1em}
 .habits label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px) 2.2em;gap:14px;align-items:center;font-size:17px}
 .habits label b{font-family:var(--display);font-size:24px;text-align:right}
 .habits input[type=range]{width:100%;accent-color:var(--ink);height:32px}
+.habits label.num{grid-template-columns:minmax(0,1fr) 110px}
+.habits label.num small{display:block;font-size:14px;color:var(--muted);margin-top:4px}
+.habits input[type=number]{height:56px;font:700 26px var(--display);text-align:center;background:var(--surface-2);border:1px solid var(--faint);border-radius:12px;color:var(--ink)}
 .care .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:-6px 0 0;padding-left:calc(100% - 220px - 2.2em - 14px);padding-right:calc(2.2em + 14px)}
 
 /* page 4: guess first (guessCard renders an h2, two questions and .gopts of .gbtn) */
@@ -108,15 +133,6 @@ p{margin:0 0 1em}
 .guesspage #guess p.small{font-weight:400;font-size:14px}
 .gopts{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 8px}
 .guesspage .gbtn{min-height:56px;padding:0 24px;font-size:17px;border-radius:14px}
-
-/* page 5: the map that lies, the one dark page */
-.page.dark{background:transparent;border-color:transparent;padding-inline:0}
-.liegrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:28px;flex:1;align-items:stretch}
-.liegrid>div:first-child{align-self:center}
-.lie .mapwrap{padding:0}
-.switch{display:inline-flex;border:1px solid #3a3a37;border-radius:999px;padding:3px;margin-top:8px}
-.switch button{border:0;background:none;color:#b9b8b0;padding:0 16px;min-height:42px;border-radius:999px;cursor:pointer}
-.switch button[aria-checked=true]{background:var(--ink);color:#000}
 
 /* pages 6 to 9: cards rendered by main.js, shown big and calm */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 24px}
@@ -193,6 +209,9 @@ table.cmp .chip{white-space:normal}
 .needle{position:absolute;top:-7px;width:5px;height:26px;margin-left:-2.5px;background:var(--ink);border-radius:2px;transition:left .4s}
 @media (prefers-reduced-motion:reduce){.needle{transition:none}}
 .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--ink-2)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:26px 0 0}
+.tile{background:var(--surface-2);border-radius:12px;padding:14px 16px;display:grid;gap:4px}
+.tile b{font-family:var(--display);font-size:22px;line-height:1.15}
 .votes{margin-top:26px;border-top:1px solid var(--line)}
 .vrow{display:grid;grid-template-columns:5em minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .vrow>span:first-child{font-weight:600}
@@ -222,12 +241,14 @@ svg text.leg{font-size:11px;fill:#a3a29b;stroke:none}
 
 /* ---------- 5. narrow screens: stack everything, map on top ---------- */
 @media (max-width:820px){
-  .liegrid,.exgrid,.vtop{grid-template-columns:minmax(0,1fr)}
-  .tripgrid{grid-template-columns:minmax(0,1fr)}
-  .pickside{padding:0 4px}
+  .exgrid,.vtop{grid-template-columns:minmax(0,1fr)}
+  .page.trip{height:auto;display:block}
+  .trip .mapslot{position:relative;height:58vh}
+  #storymap{margin-right:0}
+  .pickside{position:static;width:auto;background:none;border:0;padding:18px 16px;overflow:visible}
+  .mapwrap .maplabel{max-width:none;right:12px}
   .vrow{grid-template-columns:4.5em minmax(0,1fr)}.vrow>span:last-child{grid-column:1 / -1}
   .myths{grid-template-columns:minmax(0,1fr)}
-  #storymap{min-height:60vh}
   .fig.tall{min-height:520px}
   .page{min-height:0}
 }

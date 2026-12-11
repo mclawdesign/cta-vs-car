@@ -3,12 +3,17 @@
 //   - The address bar remembers the page (#trip, #safety ...), so a reload or a shared link opens the same page.
 //   - A page with a .mapslot gets the story map: we MOVE the single #mapwrap element into that slot
 //     and ask main.js to draw the map for the page's data-mode ("pick", "count" ...).
+//   - The trip page won't let you go on until both From and To are set (window.tripAPI.ready() in main.js).
+//   - The explore map and method (#extra) stay hidden until the story ends or the header menu opens them,
+//     so the story starts clean and nothing waits below it.
 // main.js does the data and the drawing; this file only decides what is on screen.
 {
 const pages = [...document.querySelectorAll(".page")];
 const ids = pages.map((p) => p.id);
 const dash = document.getElementById("dash");
 const mapwrap = document.getElementById("mapwrap");
+const extra = document.getElementById("extra");
+const tripAt = ids.indexOf("trip");
 let cur = 0;
 
 // one small dash per page; the dashes up to the current page are filled in
@@ -17,7 +22,7 @@ pages.forEach((p, i) => {
   b.type = "button";
   b.title = p.dataset.title;
   b.setAttribute("aria-label", `Page ${i + 1}: ${p.dataset.title}`);
-  b.addEventListener("click", () => show(i));
+  b.addEventListener("click", () => go(i));
   dash.append(b);
 });
 
@@ -41,7 +46,26 @@ function show(i, {scroll = true} = {}) {
   }
 
   history.replaceState(null, "", "#" + page.id);
-  if (scroll) document.getElementById("deck").scrollIntoView({block: "start"});
+  if (scroll) window.scrollTo(0, 0);
+}
+
+// go(i): like show(i), but you can't skip past the trip page without a trip
+function go(i) {
+  if (i > tripAt && window.tripAPI && !window.tripAPI.ready()) {
+    show(tripAt);
+    const m = document.getElementById("pickmsg");
+    m.textContent = "Choose both a From and a To first, then press Next.";
+    m.classList.remove("nudge"); void m.offsetWidth; m.classList.add("nudge");   // replay the little shake
+    return;
+  }
+  show(i);
+}
+
+// openExtra(id): show the explore map + method and scroll to the part asked for
+function openExtra(id) {
+  extra.hidden = false;
+  document.getElementById(id).scrollIntoView({block: "start"});
+  document.querySelector(".menu").open = false;
 }
 
 // setMode(mode): tell main.js which story map to draw (main.js puts window.setStoryMode there)
@@ -53,29 +77,26 @@ function setMode(mode) {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-go]");
   if (!b) return;
-  show(b.dataset.go === "next" ? cur + 1 : cur - 1);
+  go(b.dataset.go === "next" ? cur + 1 : cur - 1);
 });
-
-// the "Total reports / Per 100,000 riders" switch on the map-that-lies page
-document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => {
-  b.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", x === b));
-  b.closest(".page").dataset.mode = b.dataset.mode;   // remembered if the reader comes back to this page
-  setMode(b.dataset.mode);
-}));
 
 // arrow keys, but not while typing in an address box or moving a slider
 document.addEventListener("keydown", (e) => {
   if (e.target.closest("input, textarea, select") || e.altKey || e.metaKey || e.ctrlKey) return;
-  if (e.key === "ArrowRight") show(cur + 1);
-  if (e.key === "ArrowLeft") show(cur - 1);
+  if (e.key === "ArrowRight") go(cur + 1);
+  if (e.key === "ArrowLeft") go(cur - 1);
 });
 
 // open the page named in the URL (#safety), or the cover. #explore / #method are not pages: leave those alone.
 function fromHash() {
-  const i = ids.indexOf(location.hash.slice(1));
-  if (i >= 0) show(i, {scroll: false});
+  const h = location.hash.slice(1), i = ids.indexOf(h);
+  if (h === "explore" || h === "method") openExtra(h);
+  else if (i >= 0) { document.querySelector(".menu").open = false; extra.hidden = true; go(i); window.scrollTo(0, 0); }
 }
 window.addEventListener("hashchange", fromHash);
 const start = ids.indexOf(location.hash.slice(1));
-show(start >= 0 ? start : 0, {scroll: start >= 0});
+show(start >= 0 ? start : 0, {scroll: false});
+if (["explore", "method"].includes(location.hash.slice(1))) openExtra(location.hash.slice(1));
+// the data loads after this file runs: once it has, re-check a deep link past the trip page (#safety with no trip -> trip page)
+const recheck = setInterval(() => { if (window.tripAPI && window.tripAPI.stations().length) { clearInterval(recheck); if (cur > tripAt) go(cur); } }, 200);
 }
