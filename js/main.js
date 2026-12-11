@@ -377,6 +377,25 @@ function caveats() {
 const statBoxes = (list) => `<div class="stats">${list.map((b) => `<div class="stat" style="--c:${b.color}">
   <span class="slabel">${b.label}</span><b class="tnum">${b.value}</b>${b.sub ? `<small>${b.sub}</small>` : ""}</div>`).join("")}</div>`;
 
+// statBars(rows, fmt, unit): the page's key numbers AND the chart in one: each row has the label,
+//   the number in big type, a short note, and its bar. So each number is said once, next to its bar.
+//   Bars are drawn like hbars(): same thickness, from 0, one shared d3.scaleLinear, axis with the unit.
+//   rows = [{label, sub, color, parts: [{v, cls, title}]}]
+function statBars(rows, fmt, unit) {
+  const total = (r) => d3.sum(r.parts, (q) => q.v || 0);
+  const x = d3.scaleLinear().domain([0, d3.max(rows, total) || 1]).nice(4);
+  const pct = (v) => (x(v) / x(x.domain()[1]) * 100).toFixed(2);
+  const row = (r) => `<div class="sb" style="--c:${r.color}"><div class="sbhead"><span class="slabel">${r.label}</span>
+      <b class="tnum">${fmt(total(r))}</b>${r.sub ? `<small>${r.sub}</small>` : ""}</div>
+      <span class="htrack">${r.parts.map((q) => `<span class="seg ${q.cls}" style="width:${pct(q.v || 0)}%" title="${q.title || ""}"></span>`).join("")}</span></div>`;
+  const ticks = x.ticks(4).map((t) => `<i style="left:${pct(t)}%">${fmt(t)}</i>`).join("");
+  return `<div class="sbars">${rows.map(row).join("")}
+    <div class="sb axis"><span class="t">${unit}</span><span class="ticks">${ticks}</span></div></div>`;
+}
+
+// waffle(n, of, color): "n in 100": 100 small squares, n of them empty. Used for buses that never came.
+const waffle = (n, label) => `<span class="waffle" role="img" aria-label="${n} in 100 ${label}">${d3.range(100).map((i) => `<i${i >= 100 - n ? ' class="miss"' : ""}></i>`).join("")}</span>`;
+
 // hbars(rows, fmt, unit): a horizontal bar chart drawn from the numbers, with d3 doing the maths.
 //   Every bar has the same thickness and starts at 0, and all bars share one scale (d3.scaleLinear),
 //   so a bar twice as long means twice the minutes or dollars. Under the bars, an axis with its unit.
@@ -493,16 +512,13 @@ function costCard() {
   if (!W) return head + `<p class="big">Pick a start and destination to price your trip</p>` + passVsCar();
   const parts = [["Keeping the car", W.own, "car", "insurance, registration, city sticker"], ["Fuel and upkeep", W.run, "car2", ""], ["Parking", W.park, "car3", ""]];
   const top = `${chip(W.perTrip > W.T.fare * 3 ? "hi" : "mid", `Driving costs ${d3.format(".0f")(W.perTrip / W.T.fare)}× the fare`)}
-    <p class="big tnum">Driving costs ${usd(W.car)} a week. The CTA, ${usd(W.cta)}.</p>
-    ${statBoxes([
-      {label: "CTA, a week", value: usd(W.cta), sub: `${W.n} rides${W.cta < W.n * W.T.fare ? `, capped at a ${usd(P.pass_7day || 20)} 7-day pass` : ` at ${usd2(W.T.fare)}`}`, color: MODE.l.color},
-      {label: "Car, a week", value: usd(W.car), sub: `${usd2(W.perTrip)} a trip, not counting buying the car`, color: MODE.car.color}])}
-    <p class="say">The biggest part, ${usd(W.own)} a week, is keeping the car (insurance, registration, city sticker), which you pay even on days you don't drive.${W.park > W.run ? ` Parking at ${esc(destArea.name)} costs more than the fuel.` : ""}</p>
-    ${hbars([
-      {label: "CTA", parts: [{v: W.cta, cls: "cta", title: "CTA fares"}]},
-      {label: "Car", parts: parts.map(([t, v, c]) => ({v, cls: c, title: t}))}],
+    <p class="big tnum">Driving costs ${usd(W.car - W.cta)} more a week than the CTA.</p>
+    ${statBars([
+      {label: "CTA", sub: `${W.n} rides${W.cta < W.n * W.T.fare ? `, capped at a ${usd(P.pass_7day || 20)} 7-day pass` : ` at ${usd2(W.T.fare)}`}`, color: MODE.l.color, parts: [{v: W.cta, cls: "cta", title: "CTA fares"}]},
+      {label: "Car", sub: `${usd2(W.perTrip)} a trip, not counting buying the car`, color: MODE.car.color, parts: parts.map(([t, v, cc]) => ({v, cls: cc, title: t}))}],
       usd, "dollars a week")}
-    <p class="key"><span><i class="seg cta"></i>CTA fares</span>${parts.map(([t, , c]) => `<span><i class="seg ${c}"></i>${t}</span>`).join("")}</p>
+    <p class="say">The biggest part, ${usd(W.own)} a week, is keeping the car (insurance, registration, city sticker), which you pay even on days you don't drive.${W.park > W.run ? ` Parking at ${esc(destArea.name)} costs more than the fuel.` : ""}</p>
+    <p class="key">${parts.map(([t, v, c]) => `<span><i class="seg ${c}"></i>${t} ${usd(v)}</span>`).join("")}</p>
     ${fine("How this was worked out", `<p>${W.n} one-way trips a week, parked about ${habits.parkHours} h each time (a work or school day). ${areasNote()}</p>
       <p><b>Buying the car is not counted:</b> no purchase price, no loan payments. Only what it costs to keep and run one.</p>
       <p>Keeping = ${usd(P.keeping_chicago)} a year spread over 52 weeks: Chicago's average full-coverage insurance (${usd(P.insurance_full_coverage_chicago)}/yr, NerdWallet Dec 2026, for a 35-year-old with a clean record; newcomers with no US driving history usually pay more), license, registration and taxes (${usd(P.license_registration_taxes)}/yr, AAA 2026) and the ${usd2(P.city_sticker_passenger)} city sticker.</p>
@@ -542,7 +558,7 @@ const mins = (m) => m == null ? "–" : m < 60 ? `${Math.round(m)} min` : `${Mat
 // first and last walk (see withAccess). Returns null when there's no route data.
 function tripLegs(T = trip()) {
   const L = legs && selArea && destArea ? legs.legs[`${selArea.id}-${destArea.id}`] : null;
-  if (!L || !L.length) return null;
+  if (!L || !L.length) return estLegs(T);
   const out = L.map((l) => [...l]);
   const a = T && T.access;
   if (a) {
@@ -551,6 +567,17 @@ function tripLegs(T = trip()) {
     if (out[z][0] === "walk") out[z][2] += a.dest.extra; else out.push(["walk", "", a.dest.extra]);
   }
   return out.filter((l) => l[0] !== "walk" || Math.round(l[2]) > 0);
+}
+// estLegs(): until the route data is there, a 3-leg outline from what we know for sure:
+//   walk to the nearest stop (straight-line distance at 80 m a minute), the CTA part (the rest of the
+//   door-to-door time: waiting + riding + changing), walk from the last stop.
+function estLegs(T) {
+  if (!T || !T.access || T.transit == null) return null;
+  const w1 = T.access.start.walk, w2 = T.access.dest.walk, ride = Math.max(1, T.transit - w1 - w2);
+  const linesAt = (st) => st ? st.lines || [] : [];
+  const shared = linesAt(selected).filter((l) => linesAt(destStation).includes(l));
+  const what = shared.length ? ["rail", `${shared[0]} Line`] : selected && destStation ? ["rail", "L, with a change"] : ["bus", "Bus or L"];
+  return [["walk", "", w1], [...what, ride], ["walk", "", w2]].filter((l) => l[0] !== "walk" || Math.round(l[2]) > 0);
 }
 // legColor(l): the L line's own colour, the bus colour for buses, grey for walking
 function legColor(l) {
@@ -561,9 +588,13 @@ function legColor(l) {
 function routeStrip(T = trip()) {
   const L = tripLegs(T);
   if (!L) return "";
-  const leg = (l) => `<li style="--c:${legColor(l)}"><span>${l[0] === "walk" ? "Walk" : esc(l[1])}</span><b>${mins(l[2])}</b></li>`;
-  return `<ol class="route" aria-label="Your CTA route">
-    <li class="end"><span>From</span><b>${esc(short(startPt.label))}</b></li>${L.map(leg).join("")}<li class="end"><span>To</span><b>${esc(short(destPt.label))}</b></li></ol>`;
+  // a timeline: each leg's width is its share of the trip's minutes, so a long walk looks long
+  const total = d3.sum(L, (l) => l[2]);
+  const leg = (l) => `<li class="${l[0]}" style="--c:${legColor(l)};flex:${Math.max(l[2], total * 0.08).toFixed(1)}">
+      <i></i><span>${l[0] === "walk" ? "Walk" : esc(l[1])}</span><b>${mins(l[2])}</b></li>`;
+  return `<div class="routebox"><div class="rends"><span><i class="dot from"></i>${esc(short(startPt.label))}</span><span>${esc(short(destPt.label))}<i class="dot to"></i></span></div>
+    <ol class="route" aria-label="Your CTA route">${L.map(leg).join("")}</ol>
+    ${legs ? "" : `<p class="tiny muted">Walks are straight-line estimates; the CTA part includes waiting and any change.</p>`}</div>`;
 }
 
 // trip(): every number the Time, Cost and Trade-off cards need for the chosen trip
@@ -658,17 +689,14 @@ function timeCard() {
     : `${esc((!lf.size ? selArea : destArea).name)} has no L station, so you rely on buses and walking.`;
   const walk = T.walkExtra >= 1 ? `, incl. ${mins(T.walkExtra)} extra walk` : "";
   return `${head}${verdict}<p class="big tnum">${headline}</p>
-    ${statBoxes([
-      {label: "CTA", value: mins(T.transit), sub: `door to door${walk}`, color: MODE.l.color},
-      {label: "Car", value: mins(T.car), sub: `${mins(T.drive)} driving + ${mins(parkSearch)} parking`, color: MODE.car.color}])}
-    ${routeStrip(T)}
-    <p class="say">${reason}${T.access && (T.access.start.far || T.access.dest.far) ? " The CTA barely reaches one end of this trip." : ""}</p>
-    ${ghostNote()}
-    ${hbars([
-      {label: "CTA", parts: [{v: T.transit, cls: "cta", title: "CTA, door to door"}]},
-      {label: "Car", parts: [{v: T.drive, cls: "car", title: "Driving in morning traffic"}, {v: parkSearch, cls: "car2", title: "Finding a space"}]}],
+    ${statBars([
+      {label: "CTA", sub: `door to door${walk}`, color: MODE.l.color, parts: [{v: T.transit, cls: "cta", title: "CTA, door to door"}]},
+      {label: "Car", sub: `${mins(T.drive)} driving + ${mins(parkSearch)} finding a space`, color: MODE.car.color,
+        parts: [{v: T.drive, cls: "car", title: "Driving in morning traffic"}, {v: parkSearch, cls: "car2", title: "Finding a space"}]}],
       (v) => `${Math.round(v)} min`, "minutes, one way")}
-    <p class="key"><span><i class="seg cta"></i>CTA, door to door</span><span><i class="seg car"></i>Driving in morning traffic</span><span><i class="seg car2"></i>Finding a parking space</span></p>
+    <p class="say">${reason}${T.access && (T.access.start.far || T.access.dest.far) ? " The CTA barely reaches one end of this trip." : ""}</p>
+    ${routeStrip(T)}
+    ${ghostNote()}
     ${fine("How these times were measured", `<p>${areasNote()} The CTA time is the typical (median) trip if you leave any minute between 8 and 9 am on a weekday; leaving earlier or later it ranges from ${mins(T.lo)} to ${mins(T.hi)}. The route shown is the one r5py finds for an 8:00 am departure, so its legs can add up to a slightly different total. Walking from the parked car isn't counted.${T.free != null ? ` With empty roads the drive would take ${mins(T.free)}.` : ""} Across Chicago the CTA typically takes ${meta.od_median_ratio}× as long as the car; here it's ${d3.format(".1f")(ratio)}×.</p><ul>${
       Object.values(od.meta || {}).flatMap((v) => v && typeof v === "object" ? Object.values(v) : [v]).filter((v) => typeof v === "string").map((v) => `<li>${esc(v)}</li>`).join("")}</ul>`)}`;
 }
@@ -730,22 +758,25 @@ function safetyCard() {
   const head = `<h3>Safety first${startPt && destPt ? " · " + tripName() : ""}</h3>`;
   if (!selArea) return `${head}<p class="big">Pick where you start first</p>`;
   const R = modeRisk();
-  const rows = ["l", "bus", "car"].map((k) => {
+  // one full-width row per mode: the answer in big words on the left, the long strip chart on the right
+  const row = (k) => {
     const r = R[k], m = MODE[k];
-    if (!r) return `<div class="mrow" style="--c:${m.color}"><p class="mname">${m.name}</p><p class="safe unknown">Can't judge</p><p class="say">${k === "l" ? "No L station within a 15-minute walk, or too few reports." : "Not enough reports."}</p></div>`;
+    if (!r) return `<div class="srow" style="--c:${m.color}"><div><p class="mname">${m.name}</p><p class="safe unknown">Can't judge</p></div>
+      <p class="say">${k === "l" ? "No L station within a 15-minute walk, or too few reports." : "Not enough reports."}</p></div>`;
     // the safety answer in words, big: what the reader came for
     const word = r.p >= 0.67 ? "Less safe than most" : r.p <= 0.33 ? "Safer than most" : "About average";
-    return `<div class="mrow" style="--c:${m.color}"><p class="mname">${m.name}</p>
-      <p class="safe ${r.p >= 0.67 ? "bad" : r.p <= 0.33 ? "good" : ""}">${word}</p>
-      <p class="say"><b class="tnum">${d3.format(".2~r")(r.mine)}</b>${r.unit}: ${r.where}.</p>
-      ${strip({vals: r.vals, mine: r.mine, lo: r.lo, hi: r.hi, color: m.color})}</div>`;
-  }).join("");
+    return `<div class="srow" style="--c:${m.color}"><div><p class="mname">${m.name}</p><p class="safe">${word}</p></div>
+      <div>${strip({vals: r.vals, mine: r.mine, lo: r.lo, hi: r.hi, color: m.color})}
+      <p class="say"><b class="tnum">${d3.format(".2~r")(r.mine)}</b>${r.unit}: ${r.where}.</p></div></div>`;
+  };
+  // two groups: the CTA (L and bus together), then the car
+  const rows = `<div class="sgroup"><h4>CTA</h4>${row("l")}${row("bus")}</div><div class="sgroup"><h4>Car</h4>${row("car")}</div>`;
   return `${head}<p class="big">How safe is each way of getting there?</p>
     <p class="say">Each one against every other ride or drive in Chicago. Low is safer.</p>
-    <div class="mrows">${rows}</div>
+    ${rows}
     <div class="fact"><p><b>Deaths per mile travelled, US:</b> a car is over <b>70×</b> deadlier than a bus and <b>20×</b> deadlier than a train.</p>
-      <p class="note">These are crash deaths. The boxes above count crime on transit and serious crashes. Neither includes the other.</p></div>
-    <p class="note">Each box is compared only with the rest of Chicago, because the three use different units (reports per entry, per ride, crashes per mile) and can't be set against each other.</p>
+      <p class="note">These are crash deaths. The rows above count crime on transit and serious crashes. Neither includes the other.</p></div>
+    <p class="note">Each row is compared only with the rest of Chicago, because the three use different units (reports per entry, per ride, crashes per mile) and can't be set against each other.</p>
     ${fine("Sources", `${esc(ANCHORS.nsc)}${along ? "" : " Route-by-route figures are on their way; for now each row is about where you start."}`)}`;
 }
 
@@ -922,9 +953,11 @@ function ghostNote() {
   const f = ghostArea(selArea), t = ghostArea(destArea);
   if (!f || !t) return "";
   const direct = directRoutes().slice(0, 3);
-  return `<p class="say"><b>If you take the bus:</b> in 2024, ${per100(f.ghost_pct)} in 100 scheduled buses through ${esc(selArea.name)} never came,
-    and ${per100(t.ghost_pct)} in 100 through ${esc(destArea.name)} (Chicago: ${per100(ghost.city_ghost_pct)}).
-    ${direct.length ? `Direct buses: ${direct.map(routeTag).join(", ")}.` : "No single bus route runs through both."}</p>`;
+  // each square is one scheduled bus in 2024; the empty ones never came
+  const block = (a, g) => `<div class="gw">${waffle(per100(g.ghost_pct), "scheduled buses never came")}<p><b>${per100(g.ghost_pct)} in 100</b> never came<br><span>${esc(a.name)}</span></p></div>`;
+  return `<div class="ghost"><p class="plabel">If you take the bus: scheduled buses that never came, 2024</p>
+    <div class="gws">${block(selArea, f)}${block(destArea, t)}<div class="gw city"><p><b>${per100(ghost.city_ghost_pct)} in 100</b><br><span>Chicago average</span></p></div></div>
+    <p class="note">Each square is one scheduled bus; an empty square never showed up. ${direct.length ? `Direct buses: ${direct.map(routeTag).join(", ")}.` : "No single bus route runs through both."}</p></div>`;
 }
 
 // ghostRow(): one row for the trade-off table. The car has no "ghost" problem, so only the CTA side gets a number.
@@ -966,7 +999,7 @@ function render() {
   document.getElementById("card-time").innerHTML = timeCard();
   // the trip page: the CTA route under From / To, once both are set
   const rs = startPt && destPt ? routeStrip() : "";
-  document.getElementById("triproute").innerHTML = rs ? `<p class="plabel">Your CTA route, ${mins(trip().transit)} door to door</p>${rs}` : "";
+  document.getElementById("triproute").innerHTML = rs ? `<p class="plabel">Your CTA trip: ${mins(trip().transit)} door to door</p>${rs}` : "";
   document.getElementById("card-tradeoff").innerHTML = tradeoffCard();
   document.getElementById("card-verdict").innerHTML = verdictCard();
   document.getElementById("card-safety-sum").innerHTML = safetyCard();
