@@ -36,26 +36,68 @@
 
 <main class="wrap deck" id="deck">
 
-  <!-- 1. Cover: the question, what the reader will do, and the three measures every page uses (Roger, option A) -->
+  <!-- INTRO (Roger 2026-12-11, 3-page version of his intro brief): two answers you'll hear → why both are true → your life.
+       js/intro.js draws the map on page 2 from data/intro.json (pipeline/build_intro.py, CMAP / ACS 2020-24). -->
+
+  <!-- 1. Cover: the two answers newcomers hear, side by side, equal weight. No verdict yet. -->
   <section class="page cover" id="cover" data-title="Cover">
     <div class="body">
       <p class="eyebrow">A Chicago reality check for newcomers</p>
-      <div class="headrow">
-      <h1 class="disp"><span>Do you <em>need</em></span> <span class="r">a car in</span> <span>Chicago?</span></h1>
-      <div class="why">
-        <p class="heard">You've probably heard: in America, you need a car.</p>
-        <div class="stat whystat" style="--c:var(--cta)"><b class="tnum">27%</b><small>of Chicago households don't own a car. Across the US it's 8%.<span class="src">ACS 2020–24 via CMAP; US: ACS 2023 via Pew</span></small></div>
+      <h1 class="disp"><span>Do you <em>really</em> need</span> <span>a car in Chicago?</span></h1>
+      <p class="lead">Ask two Chicagoans, and you might get two different answers.</p>
+      <div class="twosays">
+        <blockquote class="say car"><p>&ldquo;You absolutely need a car.&rdquo;</p></blockquote>
+        <blockquote class="say cta"><p>&ldquo;You can easily live without one.&rdquo;</p></blockquote>
       </div>
+    </div>
+    <div class="nav"><span></span><button class="btn" data-go="next">Who's right? →</button></div>
+  </section>
+
+  <!-- 2. Both are true: one number each, then a map of the 77 community areas that shows WHERE each answer is true.
+       The toggle swaps what the map shows; Hyde Park and Clearing are labelled as the two ends. -->
+  <section class="page both" id="both" data-title="Both are true">
+    <div class="body">
+      <div class="bothtext">
+        <p class="eyebrow">Both answers have evidence</p>
+        <h2>Same city. Different realities.</h2>
+        <div class="stats">
+          <div class="stat" style="--c:var(--cta)"><span class="slabel">Households with no car</span><b class="tnum" id="ib-nocar">27%</b><small>about <span id="ib-nocarn">308,000</span> homes. Across the US it's 8%.</small></div>
+          <div class="stat" style="--c:var(--car)"><span class="slabel">Commuters who drive to work</span><b class="tnum" id="ib-carc">66%</b><small>alone or in a carpool (people who work from home left out)</small></div>
+        </div>
+        <div class="ibtoggle" role="radiogroup" aria-label="What the map shows">
+          <button type="button" role="radio" aria-checked="true" data-k="no_car">No car at home</button>
+          <button type="button" role="radio" aria-checked="false" data-k="car_commute">Drive to work</button>
+        </div>
+        <p class="ibnote" id="ib-note">Hyde Park: 43% of homes have no car. Clearing, near Midway: 7%. Where you live changes the answer.</p>
+        <details class="more">
+          <summary>More data</summary>
+          <ul>
+            <li><b>338 million</b> rides on CTA buses and trains in 2025 (<a href="https://www.transitchicago.com/facts/">CTA</a>).</li>
+            <li><b>32%</b> of Chicago commuters go by transit, on foot or by bike; in Hyde Park it's 64%, in Clearing 9%.</li>
+            <li>By car you can reach about <b>7× as many jobs</b> within 45 minutes as by transit. That is the whole Chicago region, suburbs included, measured in 2021 during the pandemic (<a href="https://transitcenter.org/wp-content/uploads/2021/06/ChicagoFactSheet.pdf">TransitCenter</a>).</li>
+            <li>A station near you isn't the same as a good trip: how often it comes and where it goes matter more. That's what the next pages check.</li>
+          </ul>
+          <p class="src">Households and commuting: CMAP Community Data Snapshots (ACS 2020–24), 77 community areas. US: ACS 2023 via Pew Research.</p>
+        </details>
       </div>
-      <p class="lead">So is that advice right for <em>your</em> trip? Pick one trip you'll really make. We compare the ways to get there with city data, on three things:</p>
+      <figure class="ibmap" id="ibmap" aria-label="Map of Chicago's 77 community areas"><div class="iblegend" id="iblegend"></div><div class="ibtip" id="ibtip" hidden></div></figure>
+    </div>
+    <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">So what about me? →</button></div>
+  </section>
+
+  <!-- 3. Your life: from the city to one person, then straight into the tool -->
+  <section class="page yourlife" id="your-life" data-title="Your life">
+    <div class="body">
+      <h1 class="disp"><span>Chicago has millions of residents.</span> <span class="r">Only one of them lives your life.</span></h1>
+      <p class="lead">Your neighborhood, where you go, when, and your budget all shape how you get around. Pick one trip you'll really make, and we'll compare the ways to get there on three things:</p>
       <div class="myths">
         <div><b>Safety</b>Counted per rider or per mile, not as raw totals: a busy place isn't automatically a dangerous one.</div>
         <div><b>Time</b>Door to door on a weekday morning, including the wait and finding a parking space.</div>
         <div><b>Money</b>What one trip really costs, including keeping the car (not buying it), not just the gas.</div>
       </div>
-      <p class="steps">10 pages, about 7 minutes: your trip → what you care about → safety → time → money → your verdict → other ways → a new idea.</p>
+      <p class="modes"><span style="--c:var(--car)">Car</span><span style="--c:var(--l)">L train</span><span style="--c:var(--bus)">Bus</span><span style="--c:var(--ride)">Uber / Lyft</span><span style="--c:var(--bike)">Bike</span></p>
     </div>
-    <div class="nav"><span></span><button class="btn" data-go="next">Check my trip →</button></div>
+    <div class="nav"><a class="btn ghost" href="#explore">Explore the data</a><button class="btn" data-go="next">Find my best way to get around →</button></div>
   </section>
 
   <!-- 2. Your trip: the map fills the screen; the picker floats over it on the right.
@@ -242,6 +284,7 @@
         <li><b>Anyone not on a 9-to-5 commute.</b> Trip times are for weekday mornings, 8–9 am. Night shifts, weekend trips and carers making several stops aren't modeled.</li>
         <li><b>Riders with disabilities.</b> A station being reachable doesn't mean it has an elevator; the trip page says when it doesn't.</li>
         <li><b>People without a choice.</b> "Car or CTA?" assumes you can afford either. In 20 of Chicago's 77 neighborhoods, at least a third of households have no car (CMAP Community Data Snapshots).</li>
+        <li><b>When the bus doesn't get you to work.</b> In a 2020 UIC study of 82 job seekers on Chicago's South and West Sides, 73% said transportation had cost them a job opportunity, and 74% said it made keeping a job harder. A small group of low-income job seekers, not all Chicagoans (<a href="https://metroplanning.org/wp-content/uploads/2023/10/coren.lowe_.2020.commuting.in_.context.pdf">Coren &amp; Lowe, UIC / MPC</a>).</li>
       </ul>
       <p class="small"><a href="#method">Every assumption, and which way it leans ↓</a></p>
     </div>
@@ -306,14 +349,17 @@
     <tr><td>CTA L station entries</td><td>Dec 2023 – Sep 2026</td><td>Safety (per entry)</td><td><a href="https://data.cityofchicago.org/d/5neh-572f">link</a></td></tr>
     <tr><td>CTA bus ridership by route</td><td>Dec 2023 – Sep 2026</td><td>Safety (per ride)</td><td><a href="https://data.cityofchicago.org/d/jyb9-n7fm">link</a></td></tr>
     <tr><td>Chicago traffic crashes (fatal or incapacitating injury)</td><td>Dec 2023 – Nov 2026</td><td>Safety (car)</td><td><a href="https://data.cityofchicago.org/d/85ca-t3if">link</a></td></tr>
-    <tr><td>CMAP Community Data Snapshots: miles driven, transit commuters, households without a car</td><td>latest release</td><td>Cover, Safety (rates), Who this leaves out</td><td><a href="https://cmap.illinois.gov/data/community-data-snapshots/">link</a></td></tr>
+    <tr><td>CMAP Community Data Snapshots: miles driven, transit commuters, households without a car</td><td>latest release</td><td>Both are true, Safety (rates), Who this leaves out</td><td><a href="https://cmap.illinois.gov/data/community-data-snapshots/">link</a></td></tr>
     <tr><td>CTA GTFS timetable, stations and stops</td><td>published 6 Nov 2026</td><td>Trip, Time, Safety (routes)</td><td><a href="https://www.transitchicago.com/developers/gtfs/">link</a></td></tr>
     <tr><td>OpenStreetMap roads (Geofabrik Illinois extract), routed with r5py</td><td>8 Dec 2026</td><td>Time (car), Safety (car route)</td><td><a href="https://download.geofabrik.de/north-america/us/illinois.html">link</a></td></tr>
     <tr><td>TomTom Traffic Index, Chicago morning rush (+58.9%)</td><td>2025</td><td>Time (car)</td><td><a href="https://www.tomtom.com/traffic-index/chicago-traffic/">link</a></td></tr>
     <tr><td>INRIX parking study, 9 minutes to find a space (via DNAinfo)</td><td>2017</td><td>Time (car)</td><td><a href="https://www.dnainfo.com/chicago/20170712/downtown/chicago-parking-most-expensive-in-us">link</a></td></tr>
     <tr><td>Chi Hack Night Ghost Buses: Bus Tracker vs schedule</td><td>Dec 2023 – Sep 2024</td><td>Time, Verdict</td><td><a href="https://github.com/chihacknight/chn-ghost-buses">link</a></td></tr>
     <tr><td>AAA Your Driving Costs (new car)</td><td>2026</td><td>Money</td><td><a href="https://mwg.aaa.com/news/press-release/september-15-2026">link</a></td></tr>
-    <tr><td>Pew Research Center, "1 in 10 Americans rarely or never drive a car" (US households without a vehicle, ACS 2023)</td><td>2023</td><td>Cover</td><td><a href="https://www.pewresearch.org/short-reads/2024/11/14/1-in-10-americans-rarely-or-never-drive-a-car/">link</a></td></tr>
+    <tr><td>CTA Facts at a Glance: annual ridership</td><td>2025</td><td>Both are true</td><td><a href="https://www.transitchicago.com/facts/">link</a></td></tr>
+    <tr><td>TransitCenter, The State of Transit Equity: Metro Chicago (jobs within 45 min, car vs transit, whole region)</td><td>2021</td><td>Both are true</td><td><a href="https://transitcenter.org/wp-content/uploads/2021/06/ChicagoFactSheet.pdf">link</a></td></tr>
+    <tr><td>Coren &amp; Lowe, Commuting in Context (UIC / MPC), 82 job seekers</td><td>2020</td><td>Who this leaves out</td><td><a href="https://metroplanning.org/wp-content/uploads/2023/10/coren.lowe_.2020.commuting.in_.context.pdf">link</a></td></tr>
+    <tr><td>Pew Research Center, "1 in 10 Americans rarely or never drive a car" (US households without a vehicle, ACS 2023)</td><td>2023</td><td>Both are true</td><td><a href="https://www.pewresearch.org/short-reads/2024/11/14/1-in-10-americans-rarely-or-never-drive-a-car/">link</a></td></tr>
     <tr><td>NerdWallet, Chicago full-coverage insurance</td><td>Dec 2026</td><td>Money</td><td><a href="https://www.nerdwallet.com/insurance/auto/city/chicago-il">link</a></td></tr>
     <tr><td>Chicago City Clerk, city sticker</td><td>2026</td><td>Money</td><td><a href="https://chicityclerk.com/node/8710">link</a></td></tr>
     <tr><td>ParkChicago meter rates</td><td>2026</td><td>Money (parking)</td><td><a href="https://parkchicago.com/rates-hours">link</a></td></tr>
@@ -336,5 +382,6 @@
 <script src="js/beyond.js"></script>
 <script src="js/picker.js"></script>
 <script src="js/pages.js"></script>
+<script src="js/intro.js"></script>
 </body>
 </html>

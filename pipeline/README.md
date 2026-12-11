@@ -58,3 +58,8 @@ raw (Data Portal / CNT / ACS)
 - `data-raw/bus_routes_shapes_2022.geojson`：每條 route 嘅線（佢哋 repo 嘅 GTFS shapes）。
 - `python3 pipeline/build_ghost_buses.py` → `data/ghost_buses.json`：route 經過某區（每 ~100 m 取一點做 point-in-polygon）就算服務嗰區；每區 ghost % = 1 − 所有經過 routes 實際班次 ÷ 預定班次（大 route 份量大啲）。全市 ≈ 6%。
 - 網站用法：Time card 一段 "If you take the bus"、Trade-off 表 "Reliability" 一行、Explore toggle "Ghost buses, by neighborhood"。
+
+## build_intro.py → data/intro.json
+Numbers for the 3 intro pages (cover, "Both are true" map, "Your life"): % households with no car and % commuters
+who drive, per community area and citywide, from CMAP Community Data Snapshots 2026 (ACS 2020-24),
+`data-raw/cmap_cca_2026_full.geojson`. Run `python3 pipeline/build_intro.py`.
