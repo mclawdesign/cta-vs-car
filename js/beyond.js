@@ -108,7 +108,7 @@ function drawScores(L) {
     <p class="lead">For what you care about, <b style="color:${MODE[best.mode].color}">${esc(best.name)}</b> scores highest on this trip.</p>
     <div class="scoreboard" role="table" aria-label="Scores out of 100 for each way of making this trip">
       <div class="scrow schead" role="row"><span role="columnheader"></span><span role="columnheader">Overall</span>
-        ${METRICS.map((m) => `<span role="columnheader">${m.name}<small>you care ${care[m.k]}/10</small></span>`).join("")}</div>
+        ${METRICS.map((m) => `<span role="columnheader">${m.name}<small>you care ${care[m.k]}/5</small></span>`).join("")}</div>
       ${rows.map((r) => r.missing ? `<div class="scrow" role="row"><span class="sname" role="cell" style="color:${MODE[r.mode].color}">${esc(r.name)}</span><span class="leg" role="cell">${esc(r.missing)}</span></div>` : `
       <div class="scrow${r.spec ? " specrow" : ""}" role="row">
         <span class="sname" role="cell" style="color:${MODE[r.mode].color}">${esc(r.name)}${r.spec ? `<small class="wip">Work in progress</small>` : ""}</span>

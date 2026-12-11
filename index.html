@@ -182,11 +182,15 @@
     <div class="body">
       <p class="eyebrow">Beyond car or CTA</p>
       <h2 id="bey-head">Two isn't the only choice.</h2>
-      <p class="lead" id="bey-lead"></p>
-      <div id="bey-score"></div>
-      <h3 class="disp mixhead">Mix your week</h3>
-      <p class="lead">Most people don't pick one way for every trip. Split your trips a week, and compare the mix with buying a car.</p>
-      <div id="bey-mix" class="mix"></div>
+      <!-- two columns on a wide screen, so the page fits without scrolling: the scores | mix your week -->
+      <div class="bcols"><div class="bleft">
+        <p class="lead" id="bey-lead"></p>
+        <div id="bey-score"></div>
+      </div><div class="bright">
+        <h3 class="disp mixhead">Mix your week</h3>
+        <p class="lead">Split your trips a week, and compare the mix with buying a car.</p>
+        <div id="bey-mix" class="mix"></div>
+      </div></div>
       <div id="bey-fine"></div>
     </div>
     <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">A new idea →</button></div>
@@ -197,22 +201,26 @@
     <div class="body">
       <p class="eyebrow">A new idea · <span class="wip">Work in progress</span></p>
       <h2>What if you could fly across town?</h2>
-      <p class="lead">The L was built to bring people downtown. Getting <em>across</em> town, say from Logan Square to Hyde Park, often means riding into the Loop and back out. For eighty years Chicago has tried to build crosstown lines, and the plans keep stalling on what they take from neighborhoods and what they cost.</p>
-      <p class="lead">This is a different idea: passenger drones that fly short hops between a few hubs, built on CTA stations the city already runs. It isn't real, and none of its numbers are measured. It's here for you to explore.</p>
-      <ol class="flysteps">
-        <li><b>Hubs on stations you already use.</b> A hub sits on a big CTA station, over its parking lot. You arrive by train or bus, fly to another hub, and carry on by CTA.</li>
-        <li><b>Neighborhoods set the rules.</b> Every neighborhood under a route sets which blocks a flight may cross, quiet hours with no flights, and a daily budget of flights, visible to residents.</li>
-        <li><b>Full seats keep the fare down.</b> Pooled seats and one coordination rule (dispatch, hold or rebook) keep each aircraft full without long waits or broken connections.</li>
-      </ol>
-      <h3 class="disp mixhead">Try it on your trip</h3>
-      <div id="fly-try"></div>
-      <h3 class="disp mixhead">Still open</h3>
-      <ul class="dashed">
-        <li><b>Speed and timetable.</b> How fast, how often, and how long boarding takes are still being designed.</li>
-        <li><b>Safety and noise.</b> There's no data yet, so this idea never counts in your verdict.</li>
-        <li><b>Who can afford it.</b> If a flight costs more than a rideshare, it serves the few. The goal is to price it under one.</li>
-        <li><b>Where the hubs go.</b> Candidates so far: Logan Square, Belmont and Roosevelt. This site's travel data is meant to help choose.</li>
-      </ul>
+      <!-- two columns on a wide screen: the idea and Roger's concept picture | try it on your trip -->
+      <div class="flycols"><div class="flyleft">
+        <p class="lead">The L was built to bring people downtown. Getting <em>across</em> town often means riding into the Loop and back out. The idea: passenger drones flying short hops between a few hubs built on CTA stations the city already runs. It isn't real, and none of its numbers are measured.</p>
+        <figure class="flyfig"><img src="img/skybridge-terminal.jpg" alt="Concept: a glass hub beside an elevated L station, with passenger drones on its roof, one flying a lit path toward the next hub; a bus and bikes at street level, the downtown skyline at dusk." width="1600" height="800">
+          <figcaption>Concept: a hub on top of a CTA station. You arrive by L or bus, fly to the next hub, and carry on by CTA.</figcaption></figure>
+        <details class="fine"><summary>How it would work</summary><ol class="flysteps">
+          <li><b>Hubs on stations you already use.</b> A hub sits on a big CTA station, over its parking lot. You arrive by train or bus, fly to another hub, and carry on by CTA.</li>
+          <li><b>Neighborhoods set the rules.</b> Every neighborhood under a route sets which blocks a flight may cross, quiet hours with no flights, and a daily budget of flights, visible to residents.</li>
+          <li><b>Full seats keep the fare down.</b> Pooled seats and one coordination rule (dispatch, hold or rebook) keep each aircraft full without long waits or broken connections.</li>
+        </ol></details>
+        <details class="fine"><summary>Still open</summary><ul class="dashed">
+          <li><b>Speed and timetable.</b> How fast, how often, and how long boarding takes are still being designed.</li>
+          <li><b>Safety and noise.</b> There's no data yet, so this idea never counts in your verdict.</li>
+          <li><b>Who can afford it.</b> If a flight costs more than a rideshare, it serves the few. The goal is to price it under one.</li>
+          <li><b>Where the hubs go.</b> Candidates so far: Logan Square, Belmont and Roosevelt. This site's travel data is meant to help choose.</li>
+        </ul></details>
+      </div><div class="flyright">
+        <h3 class="disp mixhead">Try it on your trip</h3>
+        <div id="fly-try"></div>
+      </div></div>
       <p class="small muted">From Roger Law's Complex Systems Innovation project, "Coordinating the Connection" (IIT Institute of Design, Fall 2026).</p>
     </div>
     <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">What we can't see →</button></div>
