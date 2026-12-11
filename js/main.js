@@ -558,9 +558,10 @@ function costCard() {
   const head = `<h3>Money${W ? " · " + tripName() : ""}</h3>`;
   if (!W) return head + `<p class="big">Pick a start and destination to price your trip</p>` + passVsCar();
   const parts = [["Keeping the car", W.own, "car", "insurance, registration, city sticker"], ["Fuel and upkeep", W.run, "car2", ""], ["Parking", W.park, "car3", ""]];
-  const top = `${chip(W.perTrip > W.T.fare * 3 ? "hi" : "mid", `Driving costs ${d3.format(".0f")(W.perTrip / W.T.fare)}× the fare`)}
+  const lede = `${chip(W.perTrip > W.T.fare * 3 ? "hi" : "mid", `Driving costs ${d3.format(".0f")(W.perTrip / W.T.fare)}× the fare`)}
     <p class="big tnum">Driving costs ${usd(W.car - W.cta)} more a week than the CTA.</p>
-    ${statBars([
+`;
+  const top = `    ${statBars([
       {label: "CTA", sub: `${W.n} rides${W.cta < W.n * W.T.fare ? `, capped at a ${usd(P.pass_7day || 20)} 7-day pass` : ` at ${usd2(W.T.fare)}`}`, color: MODE.l.color, parts: [{v: W.cta, cls: "cta", title: "CTA fares"}]},
       {label: "Car", sub: `${usd2(W.perTrip)} a trip, not counting buying the car`, color: MODE.car.color, parts: parts.map(([t, v, cc]) => ({v, cls: cc, title: t}))}],
       usd, "dollars a week")}
@@ -572,7 +573,7 @@ function costCard() {
       <p>Fuel and upkeep: ${usd2(P.fuel_per_mile + P.maintenance_repair_tires_per_mile)} a mile (AAA 2026) × ${d3.format(".1f")(W.T.miles)} miles each way.</p>
       <p>Parking at ${esc(destArea.name)}: ${usd2(W.pv.lo)}–${usd2(W.pv.hi)} a visit (${W.pv.downtown ? `meters at ${usd2(W.T.park.meter_usd_hr)}/hr, capped at a garage's daily maximum. ${esc(GARAGE_DAY.source)}` : `free side street up to a ${usd2(W.T.park ? W.T.park.meter_usd_hr : 0)}/hr meter, capped at a neighborhood garage's day rate. ${esc(GARAGE_DAY_NBHD.source)}`}); the middle of that range is used, once per round trip.</p>
       <p>CTA fare: ${usd2(W.T.fare)} ${W.T.fare === P.bus_full ? "(bus: no L station in one of the two neighborhoods)" : "(L)"}, and never more than a ${usd(P.pass_7day || 20)} 7-day pass in a week.</p>`)}`;
-  return head + top + passVsCar();
+  return head + lede + `<div class="cols"><div>${top}</div><div>${passVsCar()}</div></div>`;
 }
 
 // Citywide comparison: an unlimited CTA pass vs the average cost of a new car (same for every area)
@@ -736,14 +737,17 @@ function timeCard() {
     : `${esc((!lf.size ? selArea : destArea).name)} has no L station, so you rely on buses and walking.`;
   const walk = T.walkExtra >= 1 ? `, incl. ${mins(T.walkExtra)} extra walk` : "";
   return `${head}${verdict}<p class="big tnum">${headline}</p>
+    <div class="cols"><div>
     ${statBars([
       {label: "CTA", sub: `door to door${walk}`, color: MODE.l.color, parts: [{v: T.transit, cls: "cta", title: "CTA, door to door"}]},
       {label: "Car", sub: `${mins(T.drive)} driving + ${mins(parkSearch)} finding a space`, color: MODE.car.color,
         parts: [{v: T.drive, cls: "car", title: "Driving in morning traffic"}, {v: parkSearch, cls: "car2", title: "Finding a space"}]}],
       (v) => `${Math.round(v)} min`, "minutes, one way")}
     <p class="say">${reason}${T.access && (T.access.start.far || T.access.dest.far) ? " The CTA barely reaches one end of this trip." : ""}</p>
+    </div><div>
     ${routeStrip(T)}
     ${ghostNote()}
+    </div></div>
     ${fine("How these times were measured", `<p>${areasNote()} The CTA time is the typical (median) trip if you leave any minute between 8 and 9 am on a weekday; leaving earlier or later it ranges from ${mins(T.lo)} to ${mins(T.hi)}. The route shown is the one r5py finds for an 8:00 am departure, so its legs can add up to a slightly different total. Walking from the parked car isn't counted.${T.free != null ? ` With empty roads the drive would take ${mins(T.free)}.` : ""} Across Chicago the CTA typically takes ${meta.od_median_ratio}× as long as the car; here it's ${d3.format(".1f")(ratio)}×.</p><ul>${
       Object.values(od.meta || {}).flatMap((v) => v && typeof v === "object" ? Object.values(v) : [v]).filter((v) => typeof v === "string").map((v) => `<li>${esc(v)}</li>`).join("")}</ul>`)}`;
 }
@@ -823,10 +827,9 @@ function safetyCard() {
   return `${head}<p class="big">How safe is each way of getting there?</p>
     <p class="say">Each one against every other ride or drive in Chicago. Low is safer.</p>
     ${rows}
-    <div class="fact"><p><b>Deaths per mile travelled, US:</b> a car is over <b>70×</b> deadlier than a bus and <b>20×</b> deadlier than a train.</p>
-      <p class="note">These are crash deaths. The rows above count crime on transit and serious crashes. Neither includes the other.</p></div>
-    <p class="note">Each row is compared only with the rest of Chicago, because the three use different units (reports per entry, per ride, crashes per mile) and can't be set against each other.</p>
-    ${fine("Sources", `${esc(ANCHORS.nsc)}${along ? "" : " Route-by-route figures are on their way; for now each row is about where you start."}`)}`;
+    ${fine("For scale, and sources", `<p><b>Deaths per mile travelled, US:</b> a car is over <b>70×</b> deadlier than a bus and <b>20×</b> deadlier than a train. These are crash deaths; the rows above count crime on transit and serious crashes, and neither includes the other.</p>
+      <p>Each row is compared only with the rest of Chicago, because the three use different units (reports per entry, per ride, crashes per mile) and can't be set against each other.</p>
+      <p>${esc(ANCHORS.nsc)}${along ? "" : " Route-by-route figures are on their way; for now each row is about where you start."}</p>`)}`;
 }
 
 // Trade-off. Layer 1: what each hour that driving saves costs you, against an hour of Chicago's minimum wage,
@@ -932,16 +935,15 @@ function verdictCard() {
   const claim = myth === "busted" ? `You <s aria-hidden="true">need</s><span class="sr">don't need</span> a car for this trip.` : myth === "holds up" ? "You need a car for this trip." : "You <em>might</em> need a car for this trip.";
   const row = (v) => `<div class="vrow"><span>${v.name}</span>
       <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * (v.unknown ? 0 : weight(v.k) / 25) * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
-      <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.${v.unknown ? "" : ` You care ${habits.care[v.k]}/5.`}</span></div>`;
+      <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.</span></div>`;   // how much you care is on the sliders right beside these rows
   return `<div class="vtop"><div><p class="big claim">${claim}</p><p class="lead">${head}</p>
       ${myth === "depends" ? `<p><button type="button" class="btn ghost otherlink" data-go="next">Can't decide? Try a bike or a rideshare →</button></p>` : ""}
-      <p class="note">${tripName()}, ${W.n} one-way trips a week. Change how much you care about each on the About you page.</p></div>
+      <p class="note">${tripName()}, ${W.n} one-way trips a week.</p></div>
     <div class="meterbox" role="img" aria-label="The claim 'you need a car' for this trip: ${myth}">
       <b>"You need a car" for this trip is…</b>
       <div class="meter"><span class="needle" style="left:${((score + 1) / 2 * 100).toFixed(1)}%"></span></div>
       <div class="ends"><span>Busted</span><span>Depends</span><span>Holds up</span></div></div></div>
     ${keyNumbers(W)}
-    <p class="note">For scale, nationally: per mile travelled, car crash deaths are over 20× those on trains and 70× those on buses (NSC). The safety row below uses this trip's Chicago data instead.</p>
     ${fine("How the verdict is scored", `<ul>
       <li><b>Each of time, cost and safety votes</b> for the car or the CTA, with a strength from 0 to 1.</li>
       <li><b>Time:</b> the minutes the faster way saves, as a share of the car trip (${mins(Math.abs(extra))} of ${mins(T.car)} here).</li>
@@ -950,6 +952,7 @@ function verdictCard() {
       <li><b>Your weights:</b> how much you care (1 to 5) is squared, so 5 counts 25 times as much as 1. Each bar below is its vote times that weight; the verdict is the weighted average. If there isn't enough data to judge safety, safety is left out rather than counted as a tie.</li>
       <li><b>Getting to the CTA:</b> trip times are measured from each neighborhood's centre, so the extra walk from the exact spots you picked to the nearest stop is added to the CTA time. If the nearest stop is more than ${Math.round(ACCESS_FAR / WALK_M_PER_MIN)} minutes' walk from either end, the verdict can't say "skip the car", because the CTA barely serves that trip.</li>
       <li><b>The answer:</b> below −${VERDICT_CUT} the CTA wins, above +${VERDICT_CUT} the car does, in between it depends.</li>
+      <li><b>For scale, nationally:</b> per mile travelled, car crash deaths are over 20× those on trains and 70× those on buses (NSC). The safety vote uses this trip's Chicago data instead.</li>
       <li><b>Why the national death rates don't vote:</b> they are US averages per passenger mile, not this trip. Counted in, they would make safety vote for the CTA on every trip in the city.</li></ul>`)}
     <div class="votes"><div class="vrow vhead"><span></span><span class="vaxis"><span>← CTA</span><span>Car →</span></span><span></span></div>${votes.map(row).join("")}</div>`;
 }
