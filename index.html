@@ -44,7 +44,7 @@
       <div class="myths">
         <div><b>Safety</b>Counted per rider or per mile, not as raw totals: a busy place isn't automatically a dangerous one.</div>
         <div><b>Time</b>Door to door on a weekday morning, including the wait and finding a parking space.</div>
-        <div><b>Money</b>What one trip really costs, including owning the car, not just the fare or the gas.</div>
+        <div><b>Money</b>What one trip really costs, including keeping the car (not buying it), not just the gas.</div>
       </div>
       <p class="steps">8 pages, about 5 minutes: your trip → what you care about → safety → time → money → your verdict.</p>
     </div>
@@ -100,6 +100,7 @@
           </div>
         </div>
       <button type="button" class="btn ghost reset" id="trip-reset">↺ Reset both</button>
+      <div id="triproute"></div>
       <p class="small" id="pickmsg" aria-live="polite"></p>
       <p class="tiny muted">Address search: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Stations and stops: CTA GTFS, Nov 2026.</p>
       <datalist id="stationlist"></datalist><datalist id="arealist"></datalist><datalist id="routelist"></datalist>
@@ -142,7 +143,6 @@
   <section class="page time" id="time" data-title="Time">
     <div class="body">
       <p class="eyebrow">Time</p>
-      <p class="lead">Safety is what most people get wrong. Time and money they already know: driving is usually faster, the CTA usually cheaper. Here is by how much.</p>
       <div class="card" id="card-time"></div>
     </div>
     <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">Money →</button></div>
@@ -211,7 +211,7 @@
     <tr><td>CTA times follow the timetable, not actual service. We show how often buses never came (about 6 in 100 citywide, more in some neighborhoods), but that is a 2024 snapshot and isn't added into the minutes</td><td>CTA</td></tr>
     <tr><td>One citywide congestion factor (×1.589) for every drive, even against rush-hour traffic</td><td>CTA</td></tr>
     <tr><td>9 minutes to find parking everywhere, even in residential areas</td><td>CTA</td></tr>
-    <tr><td>The whole cost of owning the car is charged to this one trip, though a car you own would also take you on other trips</td><td>CTA</td></tr>
+    <tr><td>The whole cost of keeping the car is charged to this one trip, though a car you own would also take you on other trips</td><td>CTA</td></tr>
     <tr><td>Parking downtown capped at a garage's daily maximum; free side streets counted as a possibility elsewhere</td><td>Car</td></tr>
     <tr><td>Walking from the parked car isn't counted</td><td>Car</td></tr>
     <tr><td>Insurance is Chicago's average for a 35-year-old with a clean US record; a newcomer with no US driving history usually pays more</td><td>Car</td></tr>

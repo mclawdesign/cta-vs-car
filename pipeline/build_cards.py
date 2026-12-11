@@ -245,8 +245,9 @@ def main():
                                               "pass_30day_full", "pass_30day_x12", "L_train_full", "bus_full",
                                               "fuel_per_mile", "maintenance_repair_tires_per_mile", "pass_7day",
                                               "insurance_full_coverage", "insurance_full_coverage_chicago",
-                                              "city_sticker_passenger", "ownership_chicago")},
-        "prices_source": "AAA Your Driving Costs 2026 (new car, 15,000 mi/yr, parking not included), with AAA's national insurance swapped for Chicago's average full-coverage premium (NerdWallet, Dec 2026) plus the Chicago City Sticker ($105.18, City Clerk 2026); CTA fares page, 2026 (no fare change in 2026).",
+                                              "city_sticker_passenger", "ownership_chicago",
+                                              "keeping_chicago", "license_registration_taxes")},
+        "prices_source": "AAA Your Driving Costs 2026 (15,000 mi/yr; purchase price and loan interest left out, parking not included), with Chicago's average full-coverage insurance (NerdWallet, Dec 2026) in place of AAA's national figure, plus the Chicago City Sticker ($105.18, City Clerk 2026); CTA fares page, 2026 (no fare change in 2026).",
         "cost_method": "CNT Housing + Transportation (H+T) Index 2022: modeled yearly costs for the Chicago region's typical household living in each block group, averaged over the community area by households. A model of typical costs, not what residents actually spend.",
         "area_driving_median": sorted(drv)[len(drv) // 2] if drv else None,
         # whole city: all traffic deaths in areas / all resident miles, against the US rate
