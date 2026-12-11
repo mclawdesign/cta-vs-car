@@ -928,7 +928,7 @@ function verdictCard() {
   // (screen readers don't announce strike-through, so they get "don't need" in words instead)
   const claim = myth === "busted" ? `You <s aria-hidden="true">need</s><span class="sr">don't need</span> a car for this trip.` : myth === "holds up" ? "You need a car for this trip." : "You <em>might</em> need a car for this trip.";
   const row = (v) => `<div class="vrow"><span>${v.name}</span>
-      <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
+      <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * (v.unknown ? 0 : habits.care[v.k] / 10) * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
       <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.${v.unknown ? "" : ` You care ${habits.care[v.k]}/10.`}</span></div>`;
   return `<div class="vtop"><div><p class="big claim">${claim}</p><p class="lead">${head}</p>
       ${myth === "depends" ? `<p><button type="button" class="btn ghost otherlink" data-go="next">Can't decide? Try a bike or a rideshare →</button></p>` : ""}
@@ -938,20 +938,72 @@ function verdictCard() {
       <div class="meter"><span class="needle" style="left:${((score + 1) / 2 * 100).toFixed(1)}%"></span></div>
       <div class="ends"><span>Busted</span><span>Depends</span><span>Holds up</span></div></div></div>
     ${keyNumbers(W)}
-    <div class="votes"><div class="vrow vhead"><span></span><span class="vaxis"><span>← CTA</span><span>Car →</span></span><span></span></div>${votes.map(row).join("")}</div>
-    <p class="note">For scale, nationally: per mile travelled, car crash deaths are over 20× those on trains and 70× those on buses (NSC). The safety row above uses this trip's Chicago data instead.</p>
+    <p class="note">For scale, nationally: per mile travelled, car crash deaths are over 20× those on trains and 70× those on buses (NSC). The safety row below uses this trip's Chicago data instead.</p>
     ${fine("How the verdict is scored", `<ul>
       <li><b>Each of time, cost and safety votes</b> for the car or the CTA, with a strength from 0 to 1.</li>
       <li><b>Time:</b> the minutes the faster way saves, as a share of the car trip (${mins(Math.abs(extra))} of ${mins(T.car)} here).</li>
       <li><b>Cost:</b> the money the cheaper way saves, as a share of the dearer trip.</li>
       <li><b>Safety:</b> how far apart your CTA ride (the worse of L and bus) and your drive sit among Chicago's trips. If they're within ${Math.round(SAFETY_TIE * 100)} places in 100 of each other, it's a tie and safety doesn't vote.</li>
-      <li><b>Your weights:</b> the votes are averaged using how much you care about each (About you page). If there isn't enough data to judge safety, safety is left out rather than counted as a tie.</li>
+      <li><b>Your weights:</b> each bar below is its vote times how much you care (a 0 makes it vanish); the votes are averaged using how much you care about each (About you page). If there isn't enough data to judge safety, safety is left out rather than counted as a tie.</li>
       <li><b>Getting to the CTA:</b> trip times are measured from each neighborhood's centre, so the extra walk from the exact spots you picked to the nearest stop is added to the CTA time. If the nearest stop is more than ${Math.round(ACCESS_FAR / WALK_M_PER_MIN)} minutes' walk from either end, the verdict can't say "skip the car", because the CTA barely serves that trip.</li>
       <li><b>The answer:</b> below −${VERDICT_CUT} the CTA wins, above +${VERDICT_CUT} the car does, in between it depends.</li>
-      <li><b>Why the national death rates don't vote:</b> they are US averages per passenger mile, not this trip. Counted in, they would make safety vote for the CTA on every trip in the city.</li></ul>`)}`;
+      <li><b>Why the national death rates don't vote:</b> they are US averages per passenger mile, not this trip. Counted in, they would make safety vote for the CTA on every trip in the city.</li></ul>`)}
+    <div class="votes"><div class="vrow vhead"><span></span><span class="vaxis"><span>← CTA</span><span>Car →</span></span><span></span></div>${votes.map(row).join("")}</div>`;
 }
 
 let lastMyth = null;   // the verdict's answer ("busted", "depends", "holds up"); js/beyond.js reads it through storyAPI
+
+// updateVerdict(): put the new verdict on the page, and animate the change with D3 transitions.
+//   Before the new HTML goes in, we note where each vote bar and the needle were. Then each new bar starts
+//   from its old place and slides to the new one (d3.transition). If a bar switches sides (from "Car" to
+//   "CTA"), it first slides back to the middle and fades out, then slides out on the other side and fades in.
+function updateVerdict() {
+  const host = document.getElementById("card-verdict");
+  const was = [...host.querySelectorAll(".vbar i")].map((i) => ({left: i.style.left, right: i.style.right, width: i.style.width, bg: i.style.background}));
+  const needleWas = host.querySelector(".needle")?.style.left;
+  const claimWas = host.querySelector(".claim")?.textContent;
+  host.innerHTML = verdictCard();
+  // the answer, repeated next to the sliders so you see it change without scrolling up
+  const out = document.getElementById("vcare-out"), box = host.querySelector(".meterbox");
+  const myth = box ? box.getAttribute("aria-label").split(": ").pop() : null;
+  const said = {busted: "Busted: you don't need a car for this trip.", depends: "It depends: you might need a car.", "holds up": "Holds up: you need a car for this trip."}[myth] || "";
+  if (out && out.dataset.said !== said) {
+    out.dataset.said = said;
+    out.innerHTML = said ? `Your verdict now: <b>${said}</b>` : "";
+    d3.select(out).style("opacity", 0).transition().duration(matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450).style("opacity", 1);
+  }
+  if (!was.length) return;                                   // first draw: nothing to animate from
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const t = (ms) => still ? 0 : ms;
+  d3.select(host).selectAll(".vbar i").each(function (_, k) {
+    const o = was[k]; if (!o) return;
+    const to = {left: this.style.left, right: this.style.right, width: this.style.width, bg: this.style.background};
+    const bar = d3.select(this);
+    if (!!o.left === !!to.left) {
+      // same side: just slide the end of the bar
+      bar.style("width", o.width).transition().duration(t(500)).ease(d3.easeCubicOut).style("width", to.width);
+    } else {
+      // other side: back to the middle and fade out, then out the other way and fade in
+      bar.style("left", o.left || null).style("right", o.right || null).style("background", o.bg).style("width", o.width)
+        .transition().duration(t(280)).ease(d3.easeCubicIn).style("width", "0%").style("opacity", 0)
+        .transition().duration(0).style("left", to.left || null).style("right", to.right || null).style("background", to.bg)
+        .transition().duration(t(420)).ease(d3.easeCubicOut).style("width", to.width).style("opacity", 1);
+    }
+  });
+  // the myth-meter needle slides from its old spot to the new one
+  const needle = host.querySelector(".needle");
+  if (needle && needleWas) {
+    const goal = needle.style.left;
+    d3.select(needle).style("transition", "none").style("left", needleWas)
+      .transition().duration(t(600)).ease(d3.easeCubicInOut).style("left", goal);
+  }
+  // if the answer itself changed, the headline fades in
+  const claim = host.querySelector(".claim");
+  if (claim && claimWas !== claim.textContent) {
+    d3.select(claim).style("opacity", 0).transition().duration(t(450)).style("opacity", 1);
+    d3.select(host).select(".lead").style("opacity", 0).transition().delay(t(120)).duration(t(450)).style("opacity", 1);
+  }
+}
 
 // keyNumbers(W): the one number from each earlier page, side by side, so the verdict shows what it rests on
 function keyNumbers(W) {
@@ -1085,7 +1137,7 @@ function render() {
   const rs = startPt && destPt ? routeStrip() : "";
   document.getElementById("triproute").innerHTML = rs ? `<p class="plabel">Your CTA trip: ${mins(trip().transit)} door to door</p>${rs}` : "";
   document.getElementById("card-tradeoff").innerHTML = tradeoffCard();
-  document.getElementById("card-verdict").innerHTML = verdictCard();
+  updateVerdict();
   if (window.renderBeyond) renderBeyond();   // js/beyond.js: the "Other ways" page
   document.getElementById("card-safety-sum").innerHTML = safetyCard();
   document.getElementById("card-safety").innerHTML = ctaSafetyCard(selected, selArea);
@@ -1186,7 +1238,17 @@ Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "
   });
   habit("h-trips", "trips", (el) => Math.max(1, Math.min(28, Math.round(+el.value) || 1)));
   // how much you care about time / cost / safety: 0-10 sliders that weight the verdict
-  ["time", "cost", "safety"].forEach((k) => habit("c-" + k, null, (el) => (habits.care[k] = +el.value)));
+  // the same three sliders sit on the About you page (c-) and the Verdict page (v-): moving either one
+  // updates habits.care, moves its twin to the same value, and redraws
+  ["time", "cost", "safety"].forEach((k) => ["c-", "v-"].forEach((pre) => {
+    const twin = (pre === "c-" ? "v-" : "c-") + k;
+    habit(pre + k, null, (el) => {
+      habits.care[k] = +el.value;
+      document.getElementById(twin).value = el.value;
+      document.getElementById(twin + "-v").textContent = el.value;
+      return +el.value;
+    });
+  }));
 
   // address boxes: Enter or the Find button searches; the tap switch chooses what the next map tap sets
   [["addr-from", "start"], ["addr-to", "dest"]].forEach(([id, which]) => {

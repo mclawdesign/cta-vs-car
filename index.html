@@ -162,6 +162,15 @@
     <div class="body">
       <p class="eyebrow">Your verdict</p>
       <div class="card" id="card-verdict"></div>
+      <!-- the same "how much do you care" sliders as the About you page, kept in sync: move one and the
+           verdict above slides to its new answer (d3.transition in updateVerdict, main.js) -->
+      <fieldset class="habits care vcare"><legend>Try it: how much do you care about…</legend>
+        <label><span>Time</span><input type="range" id="v-time" min="0" max="10" value="5"><b id="v-time-v">5</b></label>
+        <label><span>Cost</span><input type="range" id="v-cost" min="0" max="10" value="5"><b id="v-cost-v">5</b></label>
+        <label><span>Safety</span><input type="range" id="v-safety" min="0" max="10" value="5"><b id="v-safety-v">5</b></label>
+        <p class="ends"><span>not at all</span><span>a lot</span></p>
+        <p class="vout" id="vcare-out" aria-live="polite"></p>
+      </fieldset>
       <details class="more"><summary>The numbers behind it: what each hour driving saves costs you</summary><div class="card" id="card-tradeoff"></div></details>
       <p class="note">There's no single right answer: it depends on what your time is worth to you, and who bears the risk of the choice.</p>
     </div>
