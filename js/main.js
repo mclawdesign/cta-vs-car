@@ -683,7 +683,7 @@ const ANCHORS = {
 // The bus is a paler blue so it reads as "CTA" but stays apart from the L. Keep in step with --l/--bus/--car in style.css.
 const MODE = {l: {name: "L train", the: "the L", color: "#41B6E6"}, bus: {name: "Bus", the: "the bus", color: "#A9DEF5"}, car: {name: "Car", the: "driving", color: "#E4002B"},
               bike: {name: "Bike", the: "cycling", color: "#3DDC97"}, ride: {name: "Rideshare", the: "a rideshare", color: "#F5B700"},
-              air: {name: "Aerial (2035)", the: "flying", color: "#cbc7bd"}};
+              air: {name: "Low-altitude flight", the: "flying", color: "#cbc7bd"}};
 // pctRank(vals, v): share of values strictly below v (0 = lowest in the city, 1 = highest)
 const pctRank = (vals, v) => { const ok = vals.filter((x) => x != null); return ok.length ? ok.filter((x) => x < v).length / ok.length : null; };
 
@@ -853,7 +853,7 @@ function verdictCard() {
       <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
       <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.${v.unknown ? "" : ` You care ${habits.care[v.k]}/10.`}</span></div>`;
   return `<div class="vtop"><div><p class="big claim">${claim}</p><p class="lead">${head}</p>
-      ${myth === "depends" ? `<p><button type="button" class="btn ghost otherlink" data-go="next">Can't decide? Try a bike, a rideshare, or a 2035 flight →</button></p>` : ""}
+      ${myth === "depends" ? `<p><button type="button" class="btn ghost otherlink" data-go="next">Can't decide? Try a bike, a rideshare, or a low-altitude flight →</button></p>` : ""}
       <p class="note">${tripName()}, ${W.n} one-way trips a week. Change how much you care about each on the About you page.</p></div>
     <div class="meterbox" role="img" aria-label="The claim 'you need a car' for this trip: ${myth}">
       <b>"You need a car" for this trip is…</b>

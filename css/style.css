@@ -373,13 +373,27 @@ table.cmp{font-size:13px}
 }
 
 /* ---------- Other ways page (js/beyond.js): the race and "mix your week" ---------- */
-.race{margin:22px 0 8px}
-.race svg{display:block;overflow:visible}
-.race .lane{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:20px}
-.race .fin{font-size:15px;fill:var(--ink);font-weight:600}
-.race .leg{font-size:12px;fill:var(--ink-2)}
-.race .raceclock{font-size:13px;fill:var(--ink)}
-.playbtn{margin:0 0 10px;font-size:22px}
+.scoreboard{margin:18px 0 8px;border-top:1px solid var(--faint)}
+.srow{display:grid;grid-template-columns:minmax(120px,1.1fr) minmax(90px,.8fr) repeat(3,minmax(140px,1.4fr));gap:18px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+.srow.shead{font-size:13px;color:var(--ink-2);padding:10px 0;align-items:end}
+.srow.shead small{display:block;font-size:12px;color:var(--muted)}
+.sname{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:22px;line-height:1.05}
+.sname small.wip{display:block;margin-top:4px;font-family:inherit;font-stretch:100%;font-weight:600;font-size:12px;color:var(--ink-2);border:1px dashed var(--ink-2);padding:2px 6px;width:max-content}
+.scell{display:grid;gap:5px;font-size:14px}
+.scell b{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:26px;line-height:1}
+.scell.overall b{font-size:40px}
+.scell .sval{color:var(--ink);font-weight:600}
+.scell .leg{font-size:12px;color:var(--ink-2);line-height:1.35}
+.sbar{display:block;height:8px;background:var(--line)}
+.sbar i{display:block;height:100%}
+.sbar.spec i{background:repeating-linear-gradient(45deg,var(--ink-2) 0 2px,transparent 2px 6px);outline:1px dashed var(--ink-2)}
+.specrow{opacity:.92}
+@media (max-width:760px){
+  .srow{grid-template-columns:1fr 1fr;gap:10px 14px}
+  .srow.shead{display:none}
+  .srow .sname{grid-column:1/-1}
+  .scell::before{content:attr(data-k);font-size:12px;color:var(--ink-2)}
+}
 .mixhead{font-size:clamp(28px,4vw,44px);margin:44px 0 6px}
 .mix{max-width:720px}
 .mixrow{display:grid;grid-template-columns:minmax(120px,190px) auto 1fr;align-items:center;gap:14px;padding:8px 0;border-bottom:1px solid var(--line)}
