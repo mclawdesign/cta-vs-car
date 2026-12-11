@@ -32,7 +32,7 @@ let destArea = null;      // the trip's destination community-area record
 let od = null, odIx = new Map();   // trip-time matrix (data/od.json) and area id -> row/column index
 let storyMode = "pick", exMode = "cost";   // explore opens on cost, not on a crime map
 // the user's own assumptions (controls in the first step); every verdict is recomputed from these
-// The reader is a newcomer without a car, so owning one is always counted (the site doesn't ask).
+// The reader is a newcomer without a car, so keeping one is always counted (buying it is not).
 // parkHours: a work or school day; Roger chose not to ask (2026-12-11), so it is stated on the Money page.
 // care: how much the reader cares about time, cost and safety, 0 to 10 (the "About you" sliders); weights the verdict.
 const habits = {trips: 10, parkHours: 8, care: {time: 5, cost: 5, safety: 5}};
@@ -238,7 +238,7 @@ function drawMap(el, mode) {
   // ghost mode: buses that never came, out of every 100 scheduled (2024 snapshot)
   const areaVal = mode === "ghost" ? (a) => ghostArea(a) ? per100(ghostArea(a).ghost_pct) : null
     : mode === "time" ? (a) => a && selArea ? odGet("transit", selArea.id, a.id) : null
-    // cost mode: what one car trip from your start to each area costs (owning, running, parking), as on the Money page
+    // cost mode: what one car trip from your start to each area costs (keeping, running, parking), as on the Money page
     : mode === "cost" ? (a) => { if (!a || !selArea || a === selArea) return null; const W = week(tripFor(selArea, a)); return W ? W.perTrip : null; }
     : mode === "drive"
     ? (a) => a && a.driving.city_percentile != null ? a.driving.per_100m_vmt : null
@@ -372,6 +372,27 @@ function caveats() {
 
 // Every number on a card gets three parts (Roger, 2026-12-10):
 //   the number + what it means  ->  a chip: good or bad against a benchmark  ->  "Why": the main reason in the data
+// statBoxes(list): the key numbers of a page as big boxes, side by side ("CTA 56 min" | "Car 33 min")
+//   list = [{label, value, sub, color}]; the coloured line on top says which mode it is
+const statBoxes = (list) => `<div class="stats">${list.map((b) => `<div class="stat" style="--c:${b.color}">
+  <span class="slabel">${b.label}</span><b class="tnum">${b.value}</b>${b.sub ? `<small>${b.sub}</small>` : ""}</div>`).join("")}</div>`;
+
+// hbars(rows, fmt, unit): a horizontal bar chart drawn from the numbers, with d3 doing the maths.
+//   Every bar has the same thickness and starts at 0, and all bars share one scale (d3.scaleLinear),
+//   so a bar twice as long means twice the minutes or dollars. Under the bars, an axis with its unit.
+//   rows = [{label, parts: [{v, cls, title}]}]: a bar with several parts is stacked (e.g. driving + parking).
+function hbars(rows, fmt, unit) {
+  const total = (r) => d3.sum(r.parts, (q) => q.v || 0);
+  const x = d3.scaleLinear().domain([0, d3.max(rows, total) || 1]).nice(4);   // nice(): round the axis end
+  const pct = (v) => (x(v) / x(x.domain()[1]) * 100).toFixed(2);              // value -> % of the track
+  const bar = (r) => `<div class="hb"><span class="t">${r.label}</span>
+      <span class="htrack">${r.parts.map((q) => `<span class="seg ${q.cls}" style="width:${pct(q.v || 0)}%" title="${q.title || ""}"></span>`).join("")}</span>
+      <span class="n tnum">${fmt(total(r))}</span></div>`;
+  const ticks = x.ticks(4).map((t) => `<i style="left:${pct(t)}%">${fmt(t)}</i>`).join("");
+  return `<div class="hbars">${rows.map(bar).join("")}
+    <div class="hb axis"><span class="t">${unit}</span><span class="ticks">${ticks}</span><span class="n"></span></div></div>`;
+}
+
 const why = (t) => t ? `<p class="why"><b>Why?</b> ${t}</p>` : "";
 const chip = (cls, txt) => `<span class="chip ${cls}">${txt}</span>`;
 // fine(title, html): the method notes under a card, folded away so the card shows its answer first.
@@ -464,45 +485,47 @@ function carSafetyCard(a) {
 }
 
 
-// Cost card: what one trip by car really costs (owning + running + parking it), against one CTA fare
+// Cost card: what one trip by car really costs (keeping + running + parking it; not buying it), against one CTA fare
 const usd = d3.format("$,.0f");
 function costCard() {
   const W = week(), P = meta.prices || {}, usd2 = d3.format("$.2f");
-  const head = `<h3>Cost${W ? " · " + tripName() : ""}</h3>`;
+  const head = `<h3>Money${W ? " · " + tripName() : ""}</h3>`;
   if (!W) return head + `<p class="big">Pick a start and destination to price your trip</p>` + passVsCar();
-  // the week as one stacked car bar (owning, running, parking) against one CTA bar, on the same scale
-  const max = Math.max(W.car, W.cta), w = (v) => (v / max * 100).toFixed(1);
-  const parts = [["Owning the car", W.own, "car"], ["Fuel and upkeep", W.run, "car2"], ["Parking", W.park, "car3"]];
+  const parts = [["Keeping the car", W.own, "car", "insurance, registration, city sticker"], ["Fuel and upkeep", W.run, "car2", ""], ["Parking", W.park, "car3", ""]];
   const top = `${chip(W.perTrip > W.T.fare * 3 ? "hi" : "mid", `Driving costs ${d3.format(".0f")(W.perTrip / W.T.fare)}× the fare`)}
-    <p class="big tnum">${usd2(W.perTrip)} vs ${usd2(W.T.fare)} <small>what one car trip really costs (owning, running and parking it), against one CTA fare</small></p>
-    ${why(`Most of it, ${usd(W.own)} of the ${usd(W.car)} a week, is owning the car (payments, insurance, registration), which you pay even on days you don't drive. ${W.park > W.run ? `Parking at ${esc(destArea.name)} costs more than the fuel.` : ""}`)}
-    <p class="barhead">A week of this trip, ${W.n} one-way trips</p>
-    <div class="bars">
-      <div class="bar"><span class="t">Car</span><span class="track stack">${parts.map(([t, v, c]) => `<span class="seg ${c}" style="width:${w(v)}%" title="${t}: ${usd(v)}"></span>`).join("")}</span><span class="n">${usd(W.car)}</span></div>
-      <div class="bar"><span class="t">CTA</span><span class="track"><span class="fill ctac" style="width:${w(W.cta)}%"></span></span><span class="n">${usd(W.cta)}</span></div>
-    </div>
-    <p class="key">${parts.map(([t, v, c]) => `<span><i class="seg ${c}"></i>${t} ${usd(v)}</span>`).join("")}<span><i class="fill ctac"></i>CTA, capped at a 7-day pass ${usd(W.cta)}</span></p>
-    <p class="note">If the car also took you on other trips, each trip would cost less, but the monthly bill would stay the same.</p>
-    ${fine("How this was worked out", `<p>${W.n} one-way trips a week, parked ${habits.parkHours} h each time (a work or school day). ${areasNote()}</p>
-      <p>Owning = ${usd(P.ownership_chicago || P.ownership_subtotal)} a year spread over 52 weeks, all charged to this trip: AAA 2026 new-car fixed costs, with Chicago's average full-coverage insurance (${usd(P.insurance_full_coverage_chicago)}/yr, NerdWallet Dec 2026, for a 35-year-old with a clean record; newcomers with no US driving history usually pay more) and the ${usd2(P.city_sticker_passenger)} city sticker.</p>
-      <p>Parking at ${esc(destArea.name)}: ${usd2(W.pv.lo)}–${usd2(W.pv.hi)} a visit for ${habits.parkHours} h (${W.pv.downtown ? `meters at ${usd2(W.T.park.meter_usd_hr)}/hr, capped at a garage's daily maximum. ${esc(GARAGE_DAY.source)}` : `free side street up to a ${usd2(W.T.park ? W.T.park.meter_usd_hr : 0)}/hr meter, capped at a neighborhood garage's day rate. ${esc(GARAGE_DAY_NBHD.source)}`}); the middle of that range is used.</p>
+    <p class="big tnum">Driving costs ${usd(W.car)} a week. The CTA, ${usd(W.cta)}.</p>
+    ${statBoxes([
+      {label: "CTA, a week", value: usd(W.cta), sub: `${W.n} rides${W.cta < W.n * W.T.fare ? `, capped at a ${usd(P.pass_7day || 20)} 7-day pass` : ` at ${usd2(W.T.fare)}`}`, color: MODE.l.color},
+      {label: "Car, a week", value: usd(W.car), sub: `${usd2(W.perTrip)} a trip, not counting buying the car`, color: MODE.car.color}])}
+    <p class="say">The biggest part, ${usd(W.own)} a week, is keeping the car (insurance, registration, city sticker), which you pay even on days you don't drive.${W.park > W.run ? ` Parking at ${esc(destArea.name)} costs more than the fuel.` : ""}</p>
+    ${hbars([
+      {label: "CTA", parts: [{v: W.cta, cls: "cta", title: "CTA fares"}]},
+      {label: "Car", parts: parts.map(([t, v, c]) => ({v, cls: c, title: t}))}],
+      usd, "dollars a week")}
+    <p class="key"><span><i class="seg cta"></i>CTA fares</span>${parts.map(([t, , c]) => `<span><i class="seg ${c}"></i>${t}</span>`).join("")}</p>
+    ${fine("How this was worked out", `<p>${W.n} one-way trips a week, parked about ${habits.parkHours} h each time (a work or school day). ${areasNote()}</p>
+      <p><b>Buying the car is not counted:</b> no purchase price, no loan payments. Only what it costs to keep and run one.</p>
+      <p>Keeping = ${usd(P.keeping_chicago)} a year spread over 52 weeks: Chicago's average full-coverage insurance (${usd(P.insurance_full_coverage_chicago)}/yr, NerdWallet Dec 2026, for a 35-year-old with a clean record; newcomers with no US driving history usually pay more), license, registration and taxes (${usd(P.license_registration_taxes)}/yr, AAA 2026) and the ${usd2(P.city_sticker_passenger)} city sticker.</p>
+      <p>Fuel and upkeep: ${usd2(P.fuel_per_mile + P.maintenance_repair_tires_per_mile)} a mile (AAA 2026) × ${d3.format(".1f")(W.T.miles)} miles each way.</p>
+      <p>Parking at ${esc(destArea.name)}: ${usd2(W.pv.lo)}–${usd2(W.pv.hi)} a visit (${W.pv.downtown ? `meters at ${usd2(W.T.park.meter_usd_hr)}/hr, capped at a garage's daily maximum. ${esc(GARAGE_DAY.source)}` : `free side street up to a ${usd2(W.T.park ? W.T.park.meter_usd_hr : 0)}/hr meter, capped at a neighborhood garage's day rate. ${esc(GARAGE_DAY_NBHD.source)}`}); the middle of that range is used, once per round trip.</p>
       <p>CTA fare: ${usd2(W.T.fare)} ${W.T.fare === P.bus_full ? "(bus: no L station in one of the two neighborhoods)" : "(L)"}, and never more than a ${usd(P.pass_7day || 20)} 7-day pass in a week.</p>`)}`;
   return head + top + passVsCar();
 }
 
 // Citywide comparison: an unlimited CTA pass vs the average cost of a new car (same for every area)
+// Citywide comparison: a CTA 30-day pass vs keeping and running an average car in Chicago, a month
 function passVsCar() {
   const p = meta.prices || {};
-  if (!p.pass_30day_full || !p.total_annual_cost) return "";
-  // a new car in Chicago: AAA's yearly cost with Chicago insurance and city sticker in place of AAA's national insurance
-  const carYr = p.ownership_chicago && p.operating_subtotal ? p.ownership_chicago + p.operating_subtotal : p.total_annual_cost;
-  const rows = [["CTA 30-day pass × 12", p.pass_30day_x12 || p.pass_30day_full * 12, "transit"], ["New car in Chicago", carYr, ""]];
-  const max = d3.max(rows, (r) => r[1]);
-  return `<hr><h3>Car or pass, a year</h3>
-    <div class="bars">${rows.map(([t, v, k]) => `<div class="bar"><span class="t">${t}</span>
-      <span class="track"><span class="fill ${k ? "ctac" : "carc"}" style="width:${(v / max * 100).toFixed(1)}%;display:block"></span></span>
-      <span class="n">${usd(v)}</span></div>`).join("")}</div>
-    <p>A ${usd(p.pass_30day_full)} pass rides the L and buses without limit. Paying per ride, it's ${d3.format("$.2f")(p.L_train_full)} on the L and ${d3.format("$.2f")(p.bus_full)} on the bus. A new car costs about <b>${d3.format(".0f")(carYr / (p.pass_30day_x12 || 900))} times</b> a year of passes, before parking.</p>
+  if (!p.pass_30day_full || p.keeping_chicago == null) return "";
+  // an average car in Chicago: keeping it (insurance, registration, sticker) + fuel and upkeep for AAA's 15,000 miles a year.
+  // No purchase price or loan, no parking.
+  const carMonth = (p.keeping_chicago + p.operating_subtotal) / 12;
+  return `<h3 class="sub">An average car or a CTA pass, a month</h3>
+    ${hbars([
+      {label: "CTA pass", parts: [{v: p.pass_30day_full, cls: "cta", title: "CTA 30-day pass"}]},
+      {label: "Average car", parts: [{v: p.keeping_chicago / 12, cls: "car", title: "Keeping the car"}, {v: p.operating_subtotal / 12, cls: "car2", title: "Fuel and upkeep"}]}],
+      usd, "dollars a month")}
+    <p class="say">A ${usd(p.pass_30day_full)} pass rides every L train and bus as often as you like. Keeping and running an average car in Chicago costs about <b>${usd(carMonth)} a month</b>, before parking and without buying it.</p>
     ${fine("Sources", esc(meta.prices_source || ""))}`;
 }
 
@@ -514,6 +537,34 @@ function odGet(key, from, to) {
   return i == null || j == null ? null : od[key][i][j];
 }
 const mins = (m) => m == null ? "–" : m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
+
+// tripLegs(): the legs of the chosen trip, with the extra walk from your exact points added to the
+// first and last walk (see withAccess). Returns null when there's no route data.
+function tripLegs(T = trip()) {
+  const L = legs && selArea && destArea ? legs.legs[`${selArea.id}-${destArea.id}`] : null;
+  if (!L || !L.length) return null;
+  const out = L.map((l) => [...l]);
+  const a = T && T.access;
+  if (a) {
+    if (out[0][0] === "walk") out[0][2] += a.start.extra; else out.unshift(["walk", "", a.start.extra]);
+    const z = out.length - 1;
+    if (out[z][0] === "walk") out[z][2] += a.dest.extra; else out.push(["walk", "", a.dest.extra]);
+  }
+  return out.filter((l) => l[0] !== "walk" || Math.round(l[2]) > 0);
+}
+// legColor(l): the L line's own colour, the bus colour for buses, grey for walking
+function legColor(l) {
+  if (l[0] === "rail") return LINE_COLOR[l[1].split(" ")[0]] || MODE.l.color;
+  return l[0] === "bus" ? MODE.bus.color : "#8a8983";
+}
+// routeStrip(): "From → walk 9 min → Blue Line 20 min → walk 4 min → To", one box per leg
+function routeStrip(T = trip()) {
+  const L = tripLegs(T);
+  if (!L) return "";
+  const leg = (l) => `<li style="--c:${legColor(l)}"><span>${l[0] === "walk" ? "Walk" : esc(l[1])}</span><b>${mins(l[2])}</b></li>`;
+  return `<ol class="route" aria-label="Your CTA route">
+    <li class="end"><span>From</span><b>${esc(short(startPt.label))}</b></li>${L.map(leg).join("")}<li class="end"><span>To</span><b>${esc(short(destPt.label))}</b></li></ol>`;
+}
 
 // trip(): every number the Time, Cost and Trade-off cards need for the chosen trip
 // tripFor(from, to): the same numbers for any pair of areas (the trade-off card prices every destination)
@@ -563,13 +614,14 @@ function tripFor(from, to) {
 }
 
 // week(): the trip repeated over a week, using the user's habits. Everything the verdicts need.
-//   car cost  = ownership spread over 52 weeks (skipped if you already own one) + fuel/upkeep per mile + parking
+//   car cost  = keeping the car (insurance, registration, sticker; not buying it) over 52 weeks + fuel/upkeep per mile + parking
 //   CTA cost  = pay per ride, capped at a 7-day pass
 function week(T = trip()) {
   if (!T || T.transit == null || T.car == null) return null;
   const P = meta.prices || {}, n = habits.trips;
-  // owning: AAA's fixed costs with Chicago's insurance and city sticker (pipeline: ownership_chicago)
-  const own = (P.ownership_chicago || P.ownership_subtotal || 0) / 52;
+  // keeping the car: Chicago insurance + license/registration + city sticker (pipeline: keeping_chicago).
+  // The price of buying the car (depreciation) and loan interest are left out (Roger, 2026-12-11).
+  const own = (P.keeping_chicago ?? 0) / 52;
   const run = (T.carRun || 0) * n;
   const pv = parkingPerVisit(T.park, habits.parkHours);
   const park = pv.mid * (n / 2);                             // you park once per round trip (middle of the range)
@@ -583,45 +635,41 @@ function week(T = trip()) {
 function timeCard() {
   const head = `<h3>Time${startPt && destPt ? " · " + tripName() : ""}</h3>`;
   if (!selArea) return `${head}<p class="big">Pick where you start first</p>${selected ? `<p class="muted">${esc(selected.name)} is outside Chicago's community areas, so trip times aren't available.</p>` : ""}`;
-  if (!destArea) return `${head}<p class="big">Now pick where you're going</p><p class="muted">Type it in the "To" box above, or tap a second neighborhood on the map.</p>`;
+  if (!destArea) return `${head}<p class="big">Now pick where you're going</p>`;
   if (selArea === destArea) return `${head}<p class="big">Pick a destination in another neighborhood</p><p class="note">Both points are in ${esc(selArea.name)}. Trip times are measured from one neighborhood's centre to another's, so a trip inside one neighborhood can't be compared.</p>`;
   const T = trip();
-  if (!od) return `${head}<p class="big">Trip times are loading soon</p><p class="muted">The trip-time data isn't in this version yet.</p>`;
+  if (!od) return `${head}<p class="big">Trip times are loading soon</p>`;
   if (!T || T.transit == null) return `${head}<p class="big">No CTA trip under 3 hours</p>`;
-  const max = d3.max([T.hi ?? T.transit, T.car ?? 0]) || 1, w = (v) => (v / max * 100).toFixed(1);
-  const parkSearch = T.car != null && T.drive != null ? T.car - T.drive : null;
-  // benchmark: how many times longer the CTA takes than the car, against the median of every trip in the city
-  const ratio = T.car ? T.transit / T.car : null, med = meta.od_median_ratio;
+  const parkSearch = T.car != null && T.drive != null ? T.car - T.drive : 0;
+  // chip: is this a good or bad trip for transit, against every trip in the city (CTA time ÷ car time)
+  const ratio = T.car ? T.transit / T.car : null;
   const verdict = ratio == null ? "" : ratio <= meta.od_ratio_q1 ? chip("lo", "Better than most trips for transit")
     : ratio >= meta.od_ratio_q3 ? chip("hi", "Worse than most trips for transit") : chip("mid", "A typical trip for transit");
-  // why: is there an L line that serves both neighbourhoods? (a direct ride vs transfers or buses)
+  // headline: minutes saved, which differ a lot between trips (the ratio is about the same everywhere)
+  const extra = T.transit - T.car;
+  const headline = Math.abs(extra) < 3 ? "Driving and the CTA take about the same time."
+    : extra > 0 ? `Driving saves you ${mins(extra)} each way.` : `The CTA saves you ${mins(-extra)} each way.`;
+  // one plain sentence on why, then the bus line Roger found useful
   const linesIn = (a) => new Set(a.stations.flatMap((id) => stationById.get(id)?.lines || []));
   const lf = linesIn(selArea), lt = linesIn(destArea), shared = [...lf].filter((l) => lt.has(l));
-  const reason = [
-    ratio < 1 ? "The CTA beats the car here: traffic and parking cost the driver more than waiting and walking cost the rider."
-      : shared.length ? `The ${shared.join(" and ")} Line${shared.length > 1 ? "s run" : " runs"} through both neighborhoods, so you can ride one train without transferring.`
-      : lf.size && lt.size ? "Both neighborhoods have L stations, but no single line connects them, so the trip needs a transfer or a bus."
-      : `${esc((!lf.size ? selArea : destArea).name)} has no L station, so this trip relies on buses and walking.`,
-    T.hi - T.lo >= 8 ? `Leaving a few minutes earlier or later changes the CTA time by up to ${Math.round(T.hi - T.lo)} min: service on this route is infrequent.` : "",
-  ].join(" ");
-  // headline: minutes saved, which differ a lot between trips (the ratio is about the same everywhere)
-  const extra = T.car != null ? T.transit - T.car : null;
-  const headline = extra == null ? "–" : Math.abs(extra) < 3 ? "Driving and the CTA take about the same time."
-    : extra > 0 ? `Driving saves you ${mins(extra)} each way.` : `The CTA saves you ${mins(-extra)} each way.`;
-  return `${head}${verdict}<p class="big tnum">${headline} <small>CTA ${mins(T.transit)} door to door, car ${mins(T.car)} including parking. (The CTA takes ${d3.format(".1f")(ratio)}× as long; across Chicago it typically takes ${med}×.)</small></p>
-    ${why(reason)}
-    ${T.walkExtra >= 1 ? `<p class="small"><b>Includes ${mins(T.walkExtra)} of extra walking:</b> the spots you picked are further from a stop than the middle of their neighborhoods.${T.access.start.far || T.access.dest.far ? " The CTA barely reaches here." : ""}</p>` : ""}
+  const reason = ratio < 1 ? "Traffic and parking cost the driver more time than waiting and walking cost the rider."
+    : shared.length ? `One train, the ${shared.join(" or ")} Line, runs between the two.`
+    : lf.size && lt.size ? "No single L line connects the two, so you change trains or take a bus."
+    : `${esc((!lf.size ? selArea : destArea).name)} has no L station, so you rely on buses and walking.`;
+  const walk = T.walkExtra >= 1 ? `, incl. ${mins(T.walkExtra)} extra walk` : "";
+  return `${head}${verdict}<p class="big tnum">${headline}</p>
+    ${statBoxes([
+      {label: "CTA", value: mins(T.transit), sub: `door to door${walk}`, color: MODE.l.color},
+      {label: "Car", value: mins(T.car), sub: `${mins(T.drive)} driving + ${mins(parkSearch)} parking`, color: MODE.car.color}])}
+    ${routeStrip(T)}
+    <p class="say">${reason}${T.access && (T.access.start.far || T.access.dest.far) ? " The CTA barely reaches one end of this trip." : ""}</p>
     ${ghostNote()}
-    <div class="bars">
-      <div class="bar"><span class="t">CTA, door to door</span>
-        <span class="range" title="CTA: middle half of departures"><span style="left:${w(T.lo ?? T.transit)}%;width:${(w(T.hi ?? T.transit) - w(T.lo ?? T.transit)).toFixed(1)}%"></span><i style="left:${w(T.transit)}%"></i></span>
-        <span class="n">${Math.round(T.transit)}</span></div>
-      <div class="bar"><span class="t">Car: driving + parking</span>
-        <span class="track stack"><span class="seg car" style="width:${w(T.drive ?? 0)}%"></span><span class="seg car2" style="width:${w(parkSearch || 0)}%"></span></span>
-        <span class="n">${T.car != null ? Math.round(T.car) : "–"}</span></div>
-    </div>
-    <p class="key"><span><i class="seg car"></i>Driving in morning traffic ${mins(T.drive)}</span><span><i class="seg car2"></i>Finding a space ${mins(parkSearch)}</span><span><i class="fill ctac"></i>CTA: the shaded band is when you leave within the hour (${mins(T.lo)}–${mins(T.hi)})</span></p>
-    ${fine("How these times were measured", `<p>${areasNote()} Walking from the parked car isn't counted.${T.free != null ? ` With empty roads the drive would take ${mins(T.free)}.` : ""}</p><ul>${
+    ${hbars([
+      {label: "CTA", parts: [{v: T.transit, cls: "cta", title: "CTA, door to door"}]},
+      {label: "Car", parts: [{v: T.drive, cls: "car", title: "Driving in morning traffic"}, {v: parkSearch, cls: "car2", title: "Finding a space"}]}],
+      (v) => `${Math.round(v)} min`, "minutes, one way")}
+    <p class="key"><span><i class="seg cta"></i>CTA, door to door</span><span><i class="seg car"></i>Driving in morning traffic</span><span><i class="seg car2"></i>Finding a parking space</span></p>
+    ${fine("How these times were measured", `<p>${areasNote()} The CTA time is the typical (median) trip if you leave any minute between 8 and 9 am on a weekday; leaving earlier or later it ranges from ${mins(T.lo)} to ${mins(T.hi)}. The route shown is the one r5py finds for an 8:00 am departure, so its legs can add up to a slightly different total. Walking from the parked car isn't counted.${T.free != null ? ` With empty roads the drive would take ${mins(T.free)}.` : ""} Across Chicago the CTA typically takes ${meta.od_median_ratio}× as long as the car; here it's ${d3.format(".1f")(ratio)}×.</p><ul>${
       Object.values(od.meta || {}).flatMap((v) => v && typeof v === "object" ? Object.values(v) : [v]).filter((v) => typeof v === "string").map((v) => `<li>${esc(v)}</li>`).join("")}</ul>`)}`;
 }
 
@@ -686,16 +734,20 @@ function safetyCard() {
   const R = modeRisk();
   const rows = ["l", "bus", "car"].map((k) => {
     const r = R[k], m = MODE[k];
-    if (!r) return `<div class="mrow"><p class="mname"><i style="background:${m.color}"></i>${m.name}</p><p class="note">${k === "l" ? "No L station within a 15-minute walk, or too few reports to judge." : "Not enough reports to judge."}</p></div>`;
-    return `<div class="mrow"><p class="mname"><i style="background:${m.color}"></i>${m.name} ${band(r.p)}</p>
-      <p class="small"><b class="tnum">${d3.format(".2~r")(r.mine)}</b>${r.unit}: ${r.where}.</p>
+    if (!r) return `<div class="mrow" style="--c:${m.color}"><p class="mname">${m.name}</p><p class="safe unknown">Can't judge</p><p class="say">${k === "l" ? "No L station within a 15-minute walk, or too few reports." : "Not enough reports."}</p></div>`;
+    // the safety answer in words, big: what the reader came for
+    const word = r.p >= 0.67 ? "Less safe than most" : r.p <= 0.33 ? "Safer than most" : "About average";
+    return `<div class="mrow" style="--c:${m.color}"><p class="mname">${m.name}</p>
+      <p class="safe ${r.p >= 0.67 ? "bad" : r.p <= 0.33 ? "good" : ""}">${word}</p>
+      <p class="say"><b class="tnum">${d3.format(".2~r")(r.mine)}</b>${r.unit}: ${r.where}.</p>
       ${strip({vals: r.vals, mine: r.mine, lo: r.lo, hi: r.hi, color: m.color})}</div>`;
   }).join("");
-  return `${head}<p class="big">Where each way of getting there sits in Chicago</p>
-    ${rows}
+  return `${head}<p class="big">How safe is each way of getting there?</p>
+    <p class="say">Each one against every other ride or drive in Chicago. Low is safer.</p>
+    <div class="mrows">${rows}</div>
     <div class="fact"><p><b>Deaths per mile travelled, US:</b> a car is over <b>70×</b> deadlier than a bus and <b>20×</b> deadlier than a train.</p>
-      <p class="note">These are crash deaths. The rows above count crime on transit and serious crashes. Neither includes the other.</p></div>
-    <p class="note">Each row is compared only with the rest of Chicago, because the three use different units (reports per entry, per ride, crashes per mile) and can't be set against each other.</p>
+      <p class="note">These are crash deaths. The boxes above count crime on transit and serious crashes. Neither includes the other.</p></div>
+    <p class="note">Each box is compared only with the rest of Chicago, because the three use different units (reports per entry, per ride, crashes per mile) and can't be set against each other.</p>
     ${fine("Sources", `${esc(ANCHORS.nsc)}${along ? "" : " Route-by-route figures are on their way; for now each row is about where you start."}`)}`;
 }
 
@@ -727,7 +779,7 @@ function tradeoffCard() {
   const layer1 = perHour != null && dMoney > 0
     ? `${perHour > ANCHORS.wage ? chip("hi", "More than a minimum-wage hour") : chip("lo", "Less than a minimum-wage hour")}
       <p class="big tnum">${usd(perHour)} <small>is what each hour that driving saves you costs, on this trip (${usd2(dMoney)} more for ${mins(extra)} less, each way). An hour of work at Chicago's minimum wage pays ${d3.format("$.2f")(ANCHORS.wage)}.</small></p>
-      ${why(perHour > ANCHORS.wage ? `Owning and parking the car cost a lot, and the time it saves is short, so each saved minute is expensive.` : `Driving saves a lot of time here compared with what it costs, which is the car's best case.`)}
+      ${why(perHour > ANCHORS.wage ? `Keeping and parking the car cost a lot, and the time it saves is short, so each saved minute is expensive.` : `Driving saves a lot of time here compared with what it costs, which is the car's best case.`)}
       ${strip({vals: others, mine: perHour, fmt: d3.format("$,.0f"), lo: "cheap time", hi: "expensive time", color: MODE.car.color})}
       <p class="note">Each tick: the same price per hour saved, for every other neighborhood you could drive to from ${esc(selArea.name)}.</p>${fine("Sources", esc(ANCHORS.wageSource))}`
     : extra > 0 ? `<p class="big">Driving is faster and costs no more for this trip.</p><p>With the car already paid for and cheap parking, the CTA's case here rests on safety and on not driving.</p>`
@@ -831,9 +883,15 @@ function keyNumbers(W) {
   const tile = (label, big, small) => `<div class="tile"><span class="small muted">${label}</span><b class="tnum">${big}</b><span class="small">${small}</span></div>`;
   return `<div class="tiles">
     ${tile("Time, each way", Math.abs(extra) < 3 ? "About even" : `${mins(Math.abs(extra))} ${extra > 0 ? "faster by car" : "faster by CTA"}`, `CTA ${mins(T.transit)} · car ${mins(T.car)}`)}
-    ${tile("Money, a month", `${month(W.car)} vs ${usd(ctaMonth)}`, `car (owning, running, parking) vs CTA, ${W.n} trips a week`)}
-    ${tile("Safety on your trip", ["l", "bus", "car"].filter((k) => R[k]).map((k) => `${MODE[k].name.split(" ")[0]} ${levelShort(R[k].p)}`).join(" · ") || "–",
-      "reports (CTA) or serious crashes (car), compared with the rest of Chicago: low is better")}
+    ${tile("Money, a month", `${month(W.car)} vs ${usd(ctaMonth)}`, `car (keeping, running, parking; not buying) vs CTA, ${W.n} trips a week`)}
+    ${(() => {
+      // the Safety page's words, short: all the same -> one phrase, otherwise one word per mode
+      const ks = ["l", "bus", "car"].filter((k) => R[k]), word = (p) => p >= 0.67 ? "less safe" : p <= 0.33 ? "safer" : "average";
+      const words = ks.map((k) => word(R[k].p)), same = words.length && words.every((w) => w === words[0]);
+      const big = !ks.length ? "Can't judge" : same ? (words[0] === "average" ? "All about average" : `All ${words[0]} than most`)
+        : ks.map((k, i) => `${MODE[k].name.split(" ")[0]} ${words[i]}`).join(" · ");
+      return tile("Safety on your trip", big, "each way against the rest of Chicago (Safety page)");
+    })()}
     ${g ? tile("Buses that never came", `${per100(g.ghost_pct)} in 100`, `at ${esc(selArea.name)} in 2024 (Chicago: ${per100(ghost.city_ghost_pct)})`) : ""}
   </div>`;
 }
@@ -842,6 +900,9 @@ function keyNumbers(W) {
 // data/ghost_buses.json comes from pipeline/build_ghost_buses.py (Chi Hack Night "Ghost Buses" data).
 // It is loaded on its own (see the end of this file), so if it is missing the rest of the site still works.
 let ghost = null;
+// data/legs.json (pipeline/build_legs.py): the CTA route r5py found between two neighborhoods at 8:00 am,
+// as legs [mode, line, minutes]. Loaded on its own; if it's missing, the route strip just doesn't show.
+let legs = null;
 const per100 = (x) => Math.round(x * 100);          // 0.116 -> 12 ("12 of every 100 buses")
 const routeTag = (r) => `#${esc(r)} ${esc(ghost.routes[r].name)} (${per100(ghost.routes[r].ghost_pct)} of 100)`;
 const GHOST_NOTE = "Chi Hack Night \"Ghost Buses\": CTA Bus Tracker vs the published schedule, Dec 2023 – Sep 2024 (the project stopped in Sep 2024, so this is a 2024 snapshot). A neighborhood counts every bus route that passes through it.";
@@ -867,10 +928,9 @@ function ghostNote() {
   const f = ghostArea(selArea), t = ghostArea(destArea);
   if (!f || !t) return "";
   const direct = directRoutes().slice(0, 3);
-  return `<p class="small"><b>If you take the bus:</b> in 2024, ${per100(f.ghost_pct)} of every 100 scheduled buses through ${esc(selArea.name)}
-    never showed up, and ${per100(t.ghost_pct)} through ${esc(destArea.name)} (Chicago: ${per100(ghost.city_ghost_pct)}).
-    ${direct.length ? `Direct buses: ${direct.map(routeTag).join(", ")}.` : "No single bus route runs through both neighborhoods."}
-    A missing bus means waiting for the next one, which is part of why the CTA time can stretch.</p>`;
+  return `<p class="say"><b>If you take the bus:</b> in 2024, ${per100(f.ghost_pct)} in 100 scheduled buses through ${esc(selArea.name)} never came,
+    and ${per100(t.ghost_pct)} in 100 through ${esc(destArea.name)} (Chicago: ${per100(ghost.city_ghost_pct)}).
+    ${direct.length ? `Direct buses: ${direct.map(routeTag).join(", ")}.` : "No single bus route runs through both."}</p>`;
 }
 
 // ghostRow(): one row for the trade-off table. The car has no "ghost" problem, so only the CTA side gets a number.
@@ -910,6 +970,9 @@ function exCard() {
 function render() {
   document.getElementById("card-cost").innerHTML = costCard();
   document.getElementById("card-time").innerHTML = timeCard();
+  // the trip page: the CTA route under From / To, once both are set
+  const rs = startPt && destPt ? routeStrip() : "";
+  document.getElementById("triproute").innerHTML = rs ? `<p class="plabel">Your CTA route, ${mins(trip().transit)} door to door</p>${rs}` : "";
   document.getElementById("card-tradeoff").innerHTML = tradeoffCard();
   document.getElementById("card-verdict").innerHTML = verdictCard();
   if (window.renderBeyond) renderBeyond();   // js/beyond.js: the "Other ways" page
@@ -1045,6 +1108,7 @@ d3.json("data/bus_stops.json").then((b) => { busStops = b; if (startPt) { nearSt
 d3.json("data/along.json").then((a) => { along = a; if (areas.length) render(); }).catch(() => {});   // not built yet is fine
 
 // Ghost-bus data loads on its own: optional, and it arrives a moment after the main data
+d3.json("data/legs.json").then((l) => { legs = l; if (areas.length) render(); }).catch(() => {});   // optional
 d3.json("data/ghost_buses.json").then((g) => { ghost = g; if (areas.length) render(); })
   .catch((err) => console.warn("Ghost-bus data not loaded:", err));
 }
