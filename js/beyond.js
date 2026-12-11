@@ -83,7 +83,7 @@ function lanes() {
              : {k: "bike", mode: "bike", name: "Bike / Divvy", missing: bike ? "no bike route for this trip" : "bike data loading"});
   const Rd = rideTrip(f, t);
   out.push(Rd ? {k: "ride", mode: "ride", name: "Rideshare", segs: [{l: "ride (waiting for pickup not in the data)", m: Rd.min}], total: Rd.min,
-                 cost: money(Rd.total), costWhy: "average with tip and fees", safe: `${lv(R.car && R.car.p)} · same roads as a car`, Rd}
+                 cost: money(Rd.total), costWhy: ride.meta && ride.meta.formula ? "Lyft rate card, before surge and tip" : "average with tip and fees", safe: `${lv(R.car && R.car.p)} · same roads as a car`, Rd}
               : {k: "ride", mode: "ride", name: "Rideshare", missing: "rideshare data coming soon"});
   const A = airTrip(T);
   out.push(A && !A.none ? {k: "air", mode: "air", name: "2035 flight", spec: true,
@@ -135,7 +135,7 @@ function drawRace(L) {
   // the finish: minutes, price, safety
   const fin = lane.append("text").attr("class", "fin").attr("x", (d) => x(d.total) + 8).attr("y", 24);
   fin.append("tspan").attr("class", "tnum").text((d) => mins(d.total));
-  fin.append("tspan").attr("class", "leg").attr("x", (d) => x(d.total) + 8).attr("dy", 16).text((d) => d.cost);
+  fin.append("tspan").attr("class", "leg").attr("x", (d) => x(d.total) + 8).attr("dy", 16).text((d) => `${d.cost} · ${d.costWhy}`);
   fin.append("tspan").attr("class", "leg").attr("x", (d) => x(d.total) + 8).attr("dy", 14).text((d) => `safety: ${d.safe}`);
   // the runners: one dot per lane, at the start until Play
   const dot = lane.append("circle").attr("class", "runner").attr("cx", labelW).attr("cy", 19).attr("r", 7)
@@ -233,7 +233,8 @@ function renderBeyond() {
     <li><b>Safety</b> words compare each way with the rest of Chicago's trips of the same kind, not with each other: reports, crashes and rideshare roads measure different things. Low is better.</li>
     ${B ? `<li><b>Bike</b>: riding at ${(bike.meta && bike.meta.speed_kmh) || 14.3} km/h (the typical Divvy member's speed on weekday mornings, from Divvy's trip data) on calmer roads, plus ${DOCK_MIN} minutes we add for reaching a Divvy dock. Winter, snow and rain aren't counted. ${B.B.a ? `Along this route, ${fmt(B.B.a.severe)} crash${B.B.a.severe === 1 ? "" : "es"} between a vehicle and a cyclist killed or badly hurt someone in the last three years (police reports, Dec 2023 to Nov 2026, within 30 m). ` : ""}Chicago doesn't count how far people cycle, so this is a count, not a rate per rider.</li>
       <li>${esc(DIVVY.source)}</li>` : ""}
-    ${Rd ? `<li><b>Rideshare</b>: the average real trip between these two neighborhoods on weekday mornings (${esc((ride.meta && ride.meta.window) || "")}), City of Chicago data. The City rounds fares to $2.50 and tips to $1. Waiting for a pickup isn't recorded.${Rd.Rd.est ? " Few trips go between these two areas, so this one is estimated from the city-wide price per mile." : ""} Safety uses the car's crash rate: same roads.</li>` : ""}
+    ${Rd && ride.meta && ride.meta.formula ? `<li><b>Rideshare</b>: priced with Lyft's published Chicago rate card ($1.77 + $0.81 a mile + $0.29 a minute + $2.65 service fee + $0.65 City fee, lyft.com/pricing/CHI, checked 11 Dec 2026), on the car's route and rush-hour driving time. Surge pricing, tips, airport surcharges and waiting for a pickup aren't included, so real trips often cost more. Safety uses the car's crash rate: same roads.</li>` : ""}
+    ${Rd && !(ride.meta && ride.meta.formula) ? `<li><b>Rideshare</b>: the average real trip between these two neighborhoods on weekday mornings (${esc((ride.meta && ride.meta.window) || "")}), City of Chicago data. The City rounds fares to $2.50 and tips to $1. Waiting for a pickup isn't recorded.${Rd.Rd.est ? " Few trips go between these two areas, so this one is estimated from the city-wide price per mile." : ""} Safety uses the car's crash rate: same roads.</li>` : ""}
     <li><b>2035 flight</b>: not real. It comes from my Complex Systems Innovation project, "Coordinating the Connection": passenger drones between hubs on CTA stations (${AIR.hubs.map((h) => h.name).join(", ")}). We assume ${AIR.mph} mph, ${AIR.board} minutes to board, and a $${AIR.fare} fare (the middle of that project's illustrative $40 to $60), plus the CTA to and from the hubs. It never counts in the verdict.</li>
     <li><b>Mix your week</b>: CTA fares stop at the 7-day pass; Divvy uses single rides or an Annual membership, whichever is cheaper; the car's month includes owning it, so it costs the same however few trips you drive.</li></ul>`);
 }
