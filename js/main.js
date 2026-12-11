@@ -603,7 +603,8 @@ const ANCHORS = {
 };
 // Mode colours (Roger, 2026-12-11): the Chicago flag's light blue for the CTA, its red for the car.
 // The bus is a paler blue so it reads as "CTA" but stays apart from the L. Keep in step with --l/--bus/--car in style.css.
-const MODE = {l: {name: "L train", the: "the L", color: "#41B6E6"}, bus: {name: "Bus", the: "the bus", color: "#A9DEF5"}, car: {name: "Car", the: "driving", color: "#E4002B"}};
+const MODE = {l: {name: "L train", the: "the L", color: "#41B6E6"}, bus: {name: "Bus", the: "the bus", color: "#A9DEF5"}, car: {name: "Car", the: "driving", color: "#E4002B"},
+              bike: {name: "Bike", the: "cycling", color: "#3DDC97"}, ride: {name: "Rideshare", the: "a rideshare", color: "#F5B700"}};
 // pctRank(vals, v): share of values strictly below v (0 = lowest in the city, 1 = highest)
 const pctRank = (vals, v) => { const ok = vals.filter((x) => x != null); return ok.length ? ok.filter((x) => x < v).length / ok.length : null; };
 
@@ -753,6 +754,7 @@ function verdictCard() {
   const head = score < -VERDICT_CUT ? "Skip the car. For this trip, the CTA wins."
     : score > VERDICT_CUT ? "For this trip, a car makes sense." : closeCall(votes);
   const myth = score < -VERDICT_CUT ? "busted" : score > VERDICT_CUT ? "holds up" : "depends";
+  lastMyth = myth;   // otherWaysCard() opens wide when the answer is "depends"
   // the cover asks "Do you need a car?"; the verdict answers, and the data decides whether "need" gets struck out
   // (screen readers don't announce strike-through, so they get "don't need" in words instead)
   const claim = myth === "busted" ? `You <s aria-hidden="true">need</s><span class="sr">don't need</span> a car for this trip.` : myth === "holds up" ? "You need a car for this trip." : "You <em>might</em> need a car for this trip.";
@@ -776,6 +778,78 @@ function verdictCard() {
       <li><b>Your weights:</b> the votes are averaged using how much you care about each (About you page).</li>
       <li><b>The answer:</b> below −${VERDICT_CUT} the CTA wins, above +${VERDICT_CUT} the car does, in between it depends.</li>
       <li><b>Why the national death rates don't vote:</b> they are US averages per passenger mile, not this trip. Counted in, they would make safety vote for the CTA on every trip in the city.</li></ul>`)}`;
+}
+
+/* ---------- two more ways: bike (own or Divvy) and rideshare, after the verdict ---------- */
+// The story compares the CTA with buying a car. Bike and rideshare come in only here, after the verdict,
+// as other ways to make the same trip (Roger, 2026-12-11). The panel is open when the verdict is "depends".
+// data/bike.json      pipeline/build_bike.py: r5py bike minutes + miles, cyclist crashes along each route
+// data/rideshare.json pipeline/build_rideshare.py: City of Chicago TNP trips, average time and price per area pair
+let bike = null, bikeIx = new Map(), ride = null, rideIx = new Map(), lastMyth = null;
+const mget = (data, ix, key, f, t) => { if (!data || !data[key]) return null; const i = ix.get(f), j = ix.get(t); return i == null || j == null ? null : data[key][i][j]; };
+// Divvy prices, checked 2026-12-11 on divvybikes.com/pricing and /pricing/annual
+const DIVVY = {unlock: 1, perMin: 0.20, annual: 143.90, freeMin: 45, memberOver: 0.19,
+  source: "Divvy pricing, checked 11 Dec 2026: single ride $1 to unlock + $0.20 a minute on a classic bike; Annual $143.90 a year, first 45 minutes of every classic ride included, then $0.19 a minute (divvybikes.com/pricing). E-bikes cost more."};
+const DOCK_MIN = 5;   // our allowance to walk to a dock and back from one at the other end (not measured)
+
+function bikeTrip(f, t) {
+  const min = mget(bike, bikeIx, "bike", f, t);
+  if (min == null) return null;
+  const n = habits.trips;
+  const single = DIVVY.unlock + DIVVY.perMin * min;
+  const member = DIVVY.annual / 52 + Math.max(0, min - DIVVY.freeMin) * DIVVY.memberOver * n;
+  const a = (bike.along || {})[`${f}-${t}`] || null;
+  const vals = Object.values(bike.along || {}).map((r) => r.severe_per_mile_yr);
+  return {min, miles: mget(bike, bikeIx, "bike_miles", f, t), single, week: Math.min(single * n, member), member: member < single * n,
+          a, p: a && a.severe_per_mile_yr != null ? pctRank(vals, a.severe_per_mile_yr) : null};
+}
+function rideTrip(f, t) {
+  const min = mget(ride, rideIx, "minutes", f, t), total = mget(ride, rideIx, "total", f, t);
+  if (min == null || total == null) return null;
+  return {min, total, week: total * habits.trips, n: mget(ride, rideIx, "n", f, t), est: !!mget(ride, rideIx, "estimated", f, t)};
+}
+
+function otherWaysCard() {
+  const W = week();
+  if (!W || (!bike && !ride)) return "";
+  const T = W.T, f = selArea.id, t = destArea.id, B = bikeTrip(f, t), Rd = rideTrip(f, t), R = modeRisk();
+  const money = d3.format("$,.2f");
+  const lvl = (p) => p == null ? "–" : levelShort(p);
+  const rows = [
+    ["CTA", mins(T.transit), usd(W.cta), R.l || R.bus ? `${lvl(d3.max([R.l, R.bus].filter(Boolean), (r) => r.p))} (reports)` : "–", MODE.l.color],
+    ["Your own car", mins(T.car), usd(W.car), R.car ? `${lvl(R.car.p)} (serious crashes)` : "–", MODE.car.color],
+    B && ["Bike or Divvy", `${mins(B.min + DOCK_MIN)}`, usd(B.week), B.p != null ? `${lvl(B.p)} (crashes with cyclists)` : "–", MODE.bike.color],
+    Rd && ["Rideshare", `${mins(Rd.min)} + wait`, usd(Rd.week), R.car ? `${lvl(R.car.p)} (same roads as the car)` : "–", MODE.ride.color]
+  ].filter(Boolean);
+  // one plain sentence per new way: what it beats, and what it costs
+  const says = [];
+  if (B) {
+    const vsCta = T.transit - (B.min + DOCK_MIN);
+    says.push(`<p><b style="color:${MODE.bike.color}">By bike</b>, this trip is ${d3.format(".1f")(B.miles)} miles, about ${mins(B.min)} of riding. ` +
+      (vsCta >= 3 ? `That beats the CTA by ${mins(vsCta)} each way` : vsCta <= -3 ? `That's ${mins(-vsCta)} slower than the CTA` : "That's about as fast as the CTA") +
+      `, for ${usd(B.week)} a week on Divvy (${B.member ? "an Annual membership is cheaper than single rides at " + W.n + " trips" : money(B.single) + " a single ride"}). ` +
+      (B.a ? `Along this route, ${B.a.severe === 0 ? "no crash" : B.a.severe === 1 ? "1 crash" : fmt(B.a.severe) + " crashes"} between a vehicle and a cyclist killed or badly hurt someone in the last three years.` : "") + `</p>`);
+  }
+  if (Rd) {
+    const vsCta = T.transit - Rd.min;
+    says.push(`<p><b style="color:${MODE.ride.color}">By rideshare</b> (Uber, Lyft and others), the ride itself averages ${mins(Rd.min)} and ${money(Rd.total)} with tip and fees` +
+      `${vsCta >= 3 ? `, ${mins(vsCta)} faster than the CTA before you wait for a pickup` : ""}. ` +
+      `Every trip by rideshare comes to ${usd(Rd.week)} a week, against ${usd(W.car)} to own, run and park a car. ` +
+      `${Rd.week < W.car ? "Even riding every trip, it costs less than owning: you could keep it for the trips the CTA does badly." : "Every trip this way costs more than a car, but a few a week, when the CTA is slow or late at night, still costs far less than owning one."}</p>`);
+  }
+  const body = `<p class="lead">The question was car or CTA. You can also ride a bike or call a rideshare for this trip.</p>
+    ${says.join("")}
+    <table class="cmp other"><thead><tr><th></th><th>Each way</th><th>A week (${W.n} trips)</th><th>Along the way, vs Chicago</th></tr></thead>
+      <tbody>${rows.map(([k, tm, wk, sf, c]) => `<tr><td><i class="swatch" style="background:${c}"></i>${k}</td><td class="tnum">${tm}</td><td class="tnum">${wk}</td><td>${sf}</td></tr>`).join("")}</tbody></table>
+    <p class="note">Low is better in the last column. Each way of travelling is compared with the rest of Chicago's trips of its kind, not with the others: crashes, reports and rideshare roads measure different things.</p>
+    ${fine("What these numbers leave out", `<ul>
+      ${B ? `<li><b>Bike time</b> is riding at ${bike.meta && bike.meta.speed_kmh || 12} km/h (about ${Math.round((bike.meta && bike.meta.speed_kmh || 12) / 1.609)} mph) on the calmest reasonable roads, plus ${DOCK_MIN} minutes we add for reaching a Divvy dock. Winter cold, snow and rain aren't counted.</li>
+      <li><b>Bike safety</b> counts police-reported crashes between a vehicle and a cyclist within 30 m of the route, Dec 2023 to Nov 2026. Chicago doesn't count how many miles people cycle, so this is a count, not a rate per rider: busy cycling roads look worse just for being busy. Falls and near misses aren't in the data.</li>` : ""}
+      ${Rd ? `<li><b>Rideshare</b> times and prices are the averages of real trips between these two neighborhoods on weekday mornings (${esc(ride.meta && ride.meta.window || "")}), from the City of Chicago. The City rounds fares to the nearest $2.50 and tips to $1. Waiting for a pickup isn't in the data, and surge pricing varies by hour.${Rd.est ? " Few trips go between these two areas, so this price is estimated from the city-wide price per mile." : ""}</li>
+      <li><b>Rideshare safety</b> uses the car's serious-crash rate on this route: you're on the same roads.</li>` : ""}
+      ${B ? `<li>${esc(DIVVY.source)}</li>` : ""}</ul>`)}`;
+  const open = lastMyth === "depends";
+  return `<details class="otherways"${open ? " open" : ""}><summary><span class="disp">${open ? "Can't decide? Two more ways" : "Two more ways to make this trip"}</span></summary>${body}</details>`;
 }
 
 // keyNumbers(W): the one number from each earlier page, side by side, so the verdict shows what it rests on
@@ -867,6 +941,7 @@ function render() {
   document.getElementById("card-time").innerHTML = timeCard();
   document.getElementById("card-tradeoff").innerHTML = tradeoffCard();
   document.getElementById("card-verdict").innerHTML = verdictCard();
+  document.getElementById("card-other").innerHTML = otherWaysCard();
   document.getElementById("card-safety-sum").innerHTML = safetyCard();
   document.getElementById("card-safety").innerHTML = ctaSafetyCard(selected, selArea);
   document.getElementById("card-safety-car").innerHTML = carSafetyCard(selArea);
@@ -994,6 +1069,9 @@ d3.json("data/bus_stops.json").then((b) => { busStops = b; if (startPt) { nearSt
 d3.json("data/along.json").then((a) => { along = a; if (areas.length) render(); }).catch(() => {});   // not built yet is fine
 
 // Ghost-bus data loads on its own: optional, and it arrives a moment after the main data
+// bike and rideshare: only on the verdict page's "Two more ways" panel; a missing file just hides its row
+d3.json("data/bike.json").then((b) => { bike = b; bikeIx = new Map(b.ids.map((id, i) => [id, i])); if (areas.length) render(); }).catch(() => {});
+d3.json("data/rideshare.json").then((r) => { ride = r; rideIx = new Map(r.ids.map((id, i) => [id, i])); if (areas.length) render(); }).catch(() => {});
 d3.json("data/ghost_buses.json").then((g) => { ghost = g; if (areas.length) render(); })
   .catch((err) => console.warn("Ghost-bus data not loaded:", err));
 }

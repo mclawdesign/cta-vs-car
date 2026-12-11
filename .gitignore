@@ -5,3 +5,5 @@ src/.observablehq/cache/
 *.csv.zip
 Crimes_-_2001_to_Present*.csv
 __pycache__/
+bike_chunks/
+bike_routes.gpkg

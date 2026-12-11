@@ -319,3 +319,13 @@ table.cmp.sources td,table.cmp.sources th{text-align:left;font-variant-numeric:n
 table.cmp.sources td:first-child{color:var(--ink)}
 .cover .steps{margin-top:22px;font-size:15px;color:var(--ink-2)}
 #excard .big{font-size:clamp(32px,3.4vw,52px)}
+
+/* ---------- verdict page: "Two more ways" (bike + rideshare) ---------- */
+details.otherways{margin:34px 0 0;border-top:1px solid var(--faint);padding-top:18px}
+details.otherways>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:12px;min-height:44px}
+details.otherways>summary::-webkit-details-marker{display:none}
+details.otherways>summary::before{content:"+";display:inline-grid;place-items:center;width:26px;height:26px;border:1px solid var(--faint);border-radius:50%;font-size:16px;flex:none}
+details.otherways[open]>summary::before{content:"−"}
+details.otherways>summary .disp{font-size:clamp(26px,4vw,40px);line-height:1.05}
+table.cmp.other th{font-weight:600;text-align:left;font-size:13px;color:var(--ink-2)}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle}
