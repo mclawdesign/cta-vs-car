@@ -202,23 +202,26 @@
 <div id="mapwrap" class="mapwrap" hidden><div class="fig" id="storymap"></div><p class="maplabel" id="maplabel"></p></div>
 
 <div id="extra" hidden>
-<section id="explore" class="band explore"><div class="wrap">
-  <h2>Explore the map</h2>
-  <p class="muted">Every L station and neighborhood. Switch between per-rider and total to see how busy stations look more dangerous than they are. Grey stations had fewer than 10 incidents in the whole period and are not ranked. Tap a station or neighborhood to open its card. On the trip cost and CTA minutes layers, a tap picks a new destination from your start.</p>
-  <div class="toggle" role="radiogroup" aria-label="Show on the map">
-    <button type="button" data-m="rate" aria-pressed="false">L per 100,000 entries</button>
-    <button type="button" data-m="incidents" aria-pressed="false">Total incidents</button>
-    <button type="button" data-m="bus" aria-pressed="false">Bus, by neighborhood</button>
-    <button type="button" data-m="drive" aria-pressed="false">Driving, by neighborhood</button>
-    <button type="button" data-m="cost" aria-pressed="true">Car trip cost from your start</button>
-    <button type="button" data-m="time" aria-pressed="false">CTA minutes from your start</button>
-    <button type="button" data-m="ghost" aria-pressed="false">Ghost buses, by neighborhood</button>
-  </div>
-  <div class="exgrid">
-    <div class="night"><div class="fig tall" id="exmap"></div></div>
+<section id="explore" class="band explore">
+  <!-- Explore: laid out like the trip page. A wide info column on the left, the map filling the rest of the screen. -->
+  <div class="exside">
+    <p class="eyebrow">After the story</p>
+    <h2>Explore the map</h2>
+    <p class="hint">Every L station and neighborhood. Pick what to show, then tap a station or neighborhood to read about it. On the trip cost and CTA minutes layers, a tap picks a new destination from your start.</p>
+    <div class="toggle" role="radiogroup" aria-label="Show on the map">
+      <button type="button" data-m="rate" aria-pressed="false">L per 100,000 entries</button>
+      <button type="button" data-m="incidents" aria-pressed="false">Total incidents</button>
+      <button type="button" data-m="bus" aria-pressed="false">Bus, by neighborhood</button>
+      <button type="button" data-m="drive" aria-pressed="false">Driving, by neighborhood</button>
+      <button type="button" data-m="cost" aria-pressed="true">Car trip cost from your start</button>
+      <button type="button" data-m="time" aria-pressed="false">CTA minutes from your start</button>
+      <button type="button" data-m="ghost" aria-pressed="false">Ghost buses, by neighborhood</button>
+    </div>
     <div class="card" id="excard"><p class="muted">Tap a station.</p></div>
+    <p class="tiny muted">Per rider vs total: busy stations look more dangerous in raw counts than per rider. Grey stations had fewer than 10 incidents in the whole period and are not ranked.</p>
   </div>
-</div></section>
+  <div class="exmapwrap"><div class="fig" id="exmap"></div></div>
+</section>
 
 <section id="method" class="band method"><div class="wrap col">
   <h2>Our assumptions, and which way they lean</h2>
@@ -230,7 +233,7 @@
     <tr><td>Parking downtown capped at a garage's daily maximum; free side streets counted as a possibility elsewhere</td><td>Car</td></tr>
     <tr><td>Walking from the parked car isn't counted</td><td>Car</td></tr>
     <tr><td>Insurance is Chicago's average for a 35-year-old with a clean US record; a newcomer with no US driving history usually pays more</td><td>Car</td></tr>
-    <tr><td>Other ownership costs (depreciation, loan, registration) are AAA national averages for a new car; a used car costs less to own</td><td>CTA</td></tr>
+    <tr><td>Buying the car isn't counted at all (no purchase price, no loan payments): only keeping and running it</td><td>Car</td></tr>
   </tbody></table>
   <h2>Did we rig the verdict?</h2>
   <p>Most of the assumptions above lean toward the CTA, so we tested the verdict on 1,001 neighborhood-to-neighborhood trips. With every "how much do you care" slider in the middle, it said skip the car for 22% of trips, it depends for 65%, and a car makes sense for 13%. Turn "time" up to the top and the car wins most trips. The answer moves with the data and with you; it isn't written in advance. (Tested 11 Dec 2026.)</p>
