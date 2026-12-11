@@ -517,7 +517,36 @@ const mins = (m) => m == null ? "–" : m < 60 ? `${Math.round(m)} min` : `${Mat
 
 // trip(): every number the Time, Cost and Trade-off cards need for the chosen trip
 // tripFor(from, to): the same numbers for any pair of areas (the trade-off card prices every destination)
-const trip = () => tripFor(selArea, destArea);
+const trip = () => withAccess(tripFor(selArea, destArea));
+
+/* ---------- access: can you actually walk to the CTA from the exact points you picked? ----------
+   The trip times in od.json run from each neighbourhood's population centre. If you pick a spot far
+   from any stop (a park, an industrial area, the edge of the city), the real CTA trip is longer:
+   you have to walk further to the first stop and from the last one. withAccess() adds that walk. */
+const WALK_M_PER_MIN = 80;     // walking speed, about 4.8 km/h (the same speed the pick message uses)
+const ACCESS_FAR = 1200;       // nearest stop over ~15 minutes' walk: "the CTA barely reaches here"
+// nearestCTA(lonlat): the closest L station or bus stop, however far away it is
+function nearestCTA(lonlat) {
+  let best = {m: Infinity, name: null};
+  stations.forEach((s) => { const d = metres(lonlat, s.lonlat); if (d < best.m) best = {m: d, name: `${s.name} (L)`}; });
+  (busStops || []).forEach((b) => { const d = metres(lonlat, [b[2], b[3]]); if (d < best.m) best = {m: d, name: `${b[1]} (bus)`}; });
+  return best;
+}
+// access(pt, area): how far the exact point is from the CTA, and how much further that is than the area's centre
+function access(pt, area) {
+  const here = nearestCTA(pt.lonlat), c = areaCentre(area);
+  const centre = c ? nearestCTA(c) : here;
+  return {m: here.m, name: here.name, walk: here.m / WALK_M_PER_MIN, far: here.m > ACCESS_FAR,
+          extra: Math.max(0, here.m - centre.m) / WALK_M_PER_MIN};   // extra minutes of walking, never negative
+}
+function withAccess(T) {
+  if (!T || !startPt || !destPt || !stations.length) return T;
+  const a = {start: access(startPt, selArea), dest: access(destPt, destArea)};
+  const add = a.start.extra + a.dest.extra;
+  if (T.transit == null) return {...T, access: a};
+  return {...T, access: a, walkExtra: add, transit: T.transit + add,
+          lo: T.lo != null ? T.lo + add : null, hi: T.hi != null ? T.hi + add : null};
+}
 function tripFor(from, to) {
   if (!from || !to || from === to || !od) return null;
   const f = from.id, t = to.id, P = meta.prices || {};
@@ -581,6 +610,7 @@ function timeCard() {
     : extra > 0 ? `Driving saves you ${mins(extra)} each way.` : `The CTA saves you ${mins(-extra)} each way.`;
   return `${head}${verdict}<p class="big tnum">${headline} <small>CTA ${mins(T.transit)} door to door, car ${mins(T.car)} including parking. (The CTA takes ${d3.format(".1f")(ratio)}× as long; across Chicago it typically takes ${med}×.)</small></p>
     ${why(reason)}
+    ${T.walkExtra >= 1 ? `<p class="small"><b>Includes ${mins(T.walkExtra)} of extra walking:</b> the spots you picked are further from a stop than the middle of their neighborhoods.${T.access.start.far || T.access.dest.far ? " The CTA barely reaches here." : ""}</p>` : ""}
     ${ghostNote()}
     <div class="bars">
       <div class="bar"><span class="t">CTA, door to door</span>
@@ -721,7 +751,7 @@ const levelShort = (p) => p >= 0.67 ? "high" : p <= 0.33 ? "low" : "typical";
 const VERDICT_CUT = 0.2, SAFETY_TIE = 0.15;
 function safetyVote() {
   const R = modeRisk(), cta = d3.max([R.l, R.bus].filter(Boolean), (r) => r.p), car = R.car ? R.car.p : null;
-  if (cta == null || car == null) return {k: "safety", name: "Safety", dir: -1, s: 0, why: "not enough reports on this trip to compare"};
+  if (cta == null || car == null) return {k: "safety", name: "Safety", dir: -1, s: 0, unknown: true, why: "not enough reports on this trip to compare, so safety is left out"};
   const d = car - cta;   // positive: the car sits higher (worse) in Chicago than the CTA does
   const why = `reports on your CTA ride are ${level(cta)}; serious crashes on your drive are ${level(car)}`;
   if (Math.abs(d) < SAFETY_TIE) return {k: "safety", name: "Safety", dir: -1, s: 0, close: true, why: `Close: ${why}`};
@@ -747,10 +777,18 @@ function verdictCard() {
       why: `${usd(W.perTrip)} a car trip vs ${d3.format("$.2f")(T.fare)} by CTA`},
     safetyVote()
   ];
-  const wsum = d3.sum(votes, (v) => habits.care[v.k]);
+  // a vote we can't judge (no safety data here) is left out of the average, instead of counting as a tie
+  const counted = votes.filter((v) => !v.unknown);
+  const wsum = d3.sum(counted, (v) => habits.care[v.k]);
   // score: −1 = the CTA wins on everything you care about, +1 = the car does
-  const score = wsum ? d3.sum(votes, (v) => habits.care[v.k] * v.dir * v.s) / wsum : 0;
-  const head = score < -VERDICT_CUT ? "Skip the car. For this trip, the CTA wins."
+  let score = wsum ? d3.sum(counted, (v) => habits.care[v.k] * v.dir * v.s) / wsum : 0;
+  // access gate: if the nearest CTA stop is over a 15-minute walk from either end, the CTA barely serves
+  // this trip. Then the verdict may never say "skip the car", however cheap the fare is.
+  const A = T.access, far = A ? [A.start.far && ["your start", A.start], A.dest.far && ["your destination", A.dest]].filter(Boolean) : [];
+  if (far.length) score = Math.max(score, 0);
+  const farText = far.map(([w, a]) => `the nearest CTA stop to ${w} is ${mins(a.walk)} on foot (${esc(a.name)})`).join(", and ");
+  const head = far.length ? `The CTA barely reaches this trip: ${farText}. The fare is cheap, but a cheap fare doesn't help if you can't get to a stop.`
+    : score < -VERDICT_CUT ? "Skip the car. For this trip, the CTA wins."
     : score > VERDICT_CUT ? "For this trip, a car makes sense." : closeCall(votes);
   const myth = score < -VERDICT_CUT ? "busted" : score > VERDICT_CUT ? "holds up" : "depends";
   // the cover asks "Do you need a car?"; the verdict answers, and the data decides whether "need" gets struck out
@@ -758,7 +796,7 @@ function verdictCard() {
   const claim = myth === "busted" ? `You <s aria-hidden="true">need</s><span class="sr">don't need</span> a car for this trip.` : myth === "holds up" ? "You need a car for this trip." : "You <em>might</em> need a car for this trip.";
   const row = (v) => `<div class="vrow"><span>${v.name}</span>
       <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
-      <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}. You care ${habits.care[v.k]}/10.</span></div>`;
+      <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.${v.unknown ? "" : ` You care ${habits.care[v.k]}/10.`}</span></div>`;
   return `<div class="vtop"><div><p class="big claim">${claim}</p><p class="lead">${head}</p>
       <p class="note">${tripName()}, ${W.n} one-way trips a week. Change how much you care about each on the About you page.</p></div>
     <div class="meterbox" role="img" aria-label="The claim 'you need a car' for this trip: ${myth}">
@@ -773,7 +811,8 @@ function verdictCard() {
       <li><b>Time:</b> the minutes the faster way saves, as a share of the car trip (${mins(Math.abs(extra))} of ${mins(T.car)} here).</li>
       <li><b>Cost:</b> the money the cheaper way saves, as a share of the dearer trip.</li>
       <li><b>Safety:</b> how far apart your CTA ride (the worse of L and bus) and your drive sit among Chicago's trips. If they're within ${Math.round(SAFETY_TIE * 100)} places in 100 of each other, it's a tie and safety doesn't vote.</li>
-      <li><b>Your weights:</b> the votes are averaged using how much you care about each (About you page).</li>
+      <li><b>Your weights:</b> the votes are averaged using how much you care about each (About you page). If there isn't enough data to judge safety, safety is left out rather than counted as a tie.</li>
+      <li><b>Getting to the CTA:</b> trip times are measured from each neighborhood's centre, so the extra walk from the exact spots you picked to the nearest stop is added to the CTA time. If the nearest stop is more than ${Math.round(ACCESS_FAR / WALK_M_PER_MIN)} minutes' walk from either end, the verdict can't say "skip the car", because the CTA barely serves that trip.</li>
       <li><b>The answer:</b> below −${VERDICT_CUT} the CTA wins, above +${VERDICT_CUT} the car does, in between it depends.</li>
       <li><b>Why the national death rates don't vote:</b> they are US averages per passenger mile, not this trip. Counted in, they would make safety vote for the CTA on every trip in the city.</li></ul>`)}`;
 }
