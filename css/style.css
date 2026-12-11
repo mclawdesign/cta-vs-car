@@ -9,7 +9,7 @@
 :root{
   color-scheme:dark;
   --bg:#000;--surface:#101010;--surface-2:#1c1c1b;--panel:#101010;
-  --ink:#f3f3f1;--ink-2:#c9c8c0;--muted:#9a9a95;--faint:#3f3f3c;--line:#262624;
+  --ink:#f3f3f1;--ink-2:#c9c8c0;--muted:#b0afa8;--faint:#3f3f3c;--line:#262624;
   --cta:#1fb39a;--bus:#5b8def;--car:#d07c12;     /* same as MODE in main.js */
   --from:#ffffff;--to:#5fe3c8;                    /* the map pins drawn by main.js */
   --hi:#ff7f7f;                                   /* "worse than most of Chicago" chip */
@@ -32,9 +32,9 @@ h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0 0 .4em;letter-spa
 h2{font-size:clamp(28px,3.6vw,40px);line-height:1.08;font-weight:700}
 p{margin:0 0 1em}
 .lead{font-size:17px;color:var(--ink-2);max-width:58ch}
-.muted{color:var(--muted)}.small{font-size:14px}.tiny{font-size:13px}
+.muted{color:var(--muted)}.small{font-size:15px}.tiny{font-size:14px}
 .tnum{font-variant-numeric:tabular-nums}
-.eyebrow{font-size:13px;color:var(--muted);margin:0 0 6px}
+.eyebrow{font-size:14px;color:var(--muted);margin:0 0 6px}
 
 /* ---------- 2. header with progress dashes ---------- */
 .top{position:sticky;top:0;z-index:20;background:rgba(0,0,0,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -137,7 +137,7 @@ p{margin:0 0 1em}
 /* pages 6 to 9: cards rendered by main.js, shown big and calm */
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 24px}
 .page .card{border:0;padding:0;background:none}
-.card h3{font-size:14px;font-weight:500;color:var(--muted);font-family:var(--body);margin:0 0 6px}
+.card h3{font-size:15px;font-weight:500;color:var(--muted);font-family:var(--body);margin:0 0 6px}
 .card .big{font-family:var(--display);font-size:clamp(26px,3.6vw,40px);font-weight:700;line-height:1.1;margin:0 0 .4em;text-wrap:balance}
 .card .big small{display:block;font-size:16px;line-height:1.5;margin-top:8px;font-family:var(--body);font-weight:400;color:var(--ink-2)}
 .card hr{border:0;border-top:1px solid var(--line);margin:18px 0}
@@ -166,7 +166,7 @@ p{margin:0 0 1em}
 .strack i{position:absolute;bottom:0;width:1px;height:10px;background:#5a5a56;transform:translateX(-50%)}
 .strack .med{position:absolute;bottom:0;width:2px;height:22px;background:var(--muted);transform:translateX(-50%)}
 .strack .me{position:absolute;bottom:-7px;width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);transform:translateX(-50%)}
-.sends{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-top:9px}
+.sends{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted);margin-top:9px}
 .sends span:nth-child(2){text-align:center}.sends span:last-child{text-align:right}
 
 /* bars (time, cost, crime types) */
@@ -180,13 +180,13 @@ p{margin:0 0 1em}
 .time .bar .track,.money .bar .track{height:22px}
 .track.stack{display:flex;overflow:hidden}
 .track.stack .seg{height:100%;display:block}
-.seg.car{background:var(--car)}.seg.car2{background:var(--car);opacity:.45}
+.seg.car{background:var(--car)}.seg.car3{background:var(--car);opacity:.65}.seg.car2{background:var(--car);opacity:.35}
 .fill.carc{background:var(--car)}.fill.ctac{background:var(--cta)}
 .lbl2{display:block;margin-top:14px}
 .range{position:relative;height:14px;background:var(--surface-2);border-radius:3px}
 .range span{position:absolute;top:0;bottom:0;background:var(--cta);opacity:.35;border-radius:3px}
 .range i{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--cta)}
-details{font-size:14px;color:var(--muted)}
+details{font-size:15px;color:var(--ink-2)}
 summary{cursor:pointer;color:var(--ink)}
 details ul{padding-left:1.2em;margin:.6em 0}
 
@@ -194,9 +194,9 @@ details ul{padding-left:1.2em;margin:.6em 0}
 table.cmp{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}
 table.cmp th,table.cmp td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}
 table.cmp th:first-child,table.cmp td:first-child{text-align:left;color:var(--muted)}
-table.cmp:not(.ledger){table-layout:fixed}
-table.cmp:not(.ledger) td:first-child{width:19%}
-table.cmp:not(.ledger) td:nth-child(2){width:40%}
+table.cmp:not(.ledger):not(.sources){table-layout:fixed}
+table.cmp:not(.ledger):not(.sources) td:first-child{width:19%}
+table.cmp:not(.ledger):not(.sources) td:nth-child(2){width:40%}
 table.cmp .chip{white-space:normal}
 .ledger td:last-child,.ledger th:last-child{text-align:left;white-space:nowrap}
 .ledger td:first-child{color:var(--ink)}
@@ -259,3 +259,31 @@ svg text.leg{font-size:11px;fill:#a3a29b;stroke:none}
   .care .ends{padding:0}
   .card{padding:18px}
 }
+
+/* ---------- explanations: readable, and folded away until asked for ----------
+   .note  one short plain sentence that stays on screen under a card (body size, light grey, never tiny)
+   .fine  "How this was worked out" / "Sources": a <details> that opens to body-size text
+   .key   the colour key under a stacked bar: a swatch + label + number for each part */
+.note{font-size:15px;line-height:1.55;color:var(--ink-2);margin:10px 0}
+details.fine{margin:14px 0 4px;font-size:15px;color:var(--ink-2)}
+details.fine summary{font-weight:600;color:var(--ink);min-height:36px;display:flex;align-items:center;gap:8px;list-style:none}
+details.fine summary::-webkit-details-marker{display:none}
+details.fine summary::before{content:"+";display:inline-grid;place-items:center;width:20px;height:20px;border:1px solid var(--faint);border-radius:50%;font-size:14px;line-height:1}
+details.fine[open] summary::before{content:"−"}
+details.fine>div{border-left:2px solid var(--faint);padding:4px 0 2px 14px;margin:6px 0 0 9px;line-height:1.6}
+details.fine>div p{margin:0 0 .7em}
+.barhead{font-weight:600;margin:18px 0 -6px}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px;color:var(--ink-2);margin:4px 0 10px}
+.key span{display:inline-flex;align-items:center;gap:7px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px}
+/* the verdict answers the cover's question; "need" is struck out only when the data busts the claim */
+.card .big.claim s{color:var(--muted);text-decoration-thickness:4px}
+.card .big.claim em{font-style:normal;text-decoration:underline dotted;text-underline-offset:6px}
+.vtop .lead{font-weight:600;color:var(--ink);margin:0 0 6px}
+.cover h1 em{font-style:normal;text-decoration:underline;text-decoration-thickness:5px;text-underline-offset:8px}
+/* a page takes focus when it opens (pages.js), for keyboards and screen readers; no ring around the whole page */
+.page:focus{outline:none}
+/* sources table: text, not numbers, so left-aligned; scrolls sideways on a phone */
+.tablewrap{overflow-x:auto}
+table.cmp.sources td,table.cmp.sources th{text-align:left;font-variant-numeric:normal}
+table.cmp.sources td:first-child{color:var(--ink)}

@@ -3,7 +3,7 @@
 ## 核心原則：地圖只負責「揀」，卡片負責「講」
 - 底圖（77 community areas + L lines + 144 stations）係一個 **selector**。用家揀咗一個站／一個區，網站就用 `id` 去 lookup 預先計好嘅 JSON，再將數字放落卡片。
 - 原始點（13,334 個 crime points）**唔會**上網站。佢哋只喺 build 階段用嚟計數，網站只 load 幾十 KB 嘅結果。
-- 同一份 JSON 俾兩個模式用：故事模式（Scrollama scrollytelling，一次只顯示用家揀嗰個站）同自由探索模式（故事完咗之後，choropleth / 站點大細 encode 同一個 field）。
+- 同一份 JSON 俾兩個模式用：故事模式（一頁一頁嘅 deck，Back/Next，一次只顯示用家揀嘅 trip）同自由探索模式（故事完咗之後，choropleth / 站點大細 encode 同一個 field）。
 
 ## 數據流
 ```
