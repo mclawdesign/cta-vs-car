@@ -16,8 +16,11 @@ const extra = document.getElementById("extra");
 const tripAt = ids.indexOf("trip");
 let cur = 0;
 
-// one small dash per page; the dashes up to the current page are filled in
+// one small dash per page; the dashes up to the current page are filled in.
+// Each page can take focus (tabindex -1) and is named by its title, so a screen reader announces it on arrival.
 pages.forEach((p, i) => {
+  p.tabIndex = -1;
+  p.setAttribute("aria-label", p.dataset.title);
   const b = document.createElement("button");
   b.type = "button";
   b.title = p.dataset.title;
@@ -27,7 +30,7 @@ pages.forEach((p, i) => {
 });
 
 // show(i): hide every page except page i, move the map if page i has one, update dashes and the URL
-function show(i, {scroll = true} = {}) {
+function show(i, {scroll = true, focus = true} = {}) {
   cur = Math.max(0, Math.min(pages.length - 1, i));
   const page = pages[cur];
   pages.forEach((p, k) => { p.hidden = k !== cur; });
@@ -47,6 +50,8 @@ function show(i, {scroll = true} = {}) {
 
   history.replaceState(null, "", "#" + page.id);
   if (scroll) window.scrollTo(0, 0);
+  // the Next button that was pressed is now hidden, so move keyboard and screen-reader focus to the new page
+  if (focus) page.focus({preventScroll: true});
 }
 
 // go(i): like show(i), but you can't skip past the trip page without a trip
@@ -54,7 +59,7 @@ function go(i) {
   if (i > tripAt && window.tripAPI && !window.tripAPI.ready()) {
     show(tripAt);
     const m = document.getElementById("pickmsg");
-    m.textContent = "Choose both a From and a To first, then press Next.";
+    m.textContent = window.tripAPI.notReady();
     m.classList.remove("nudge"); void m.offsetWidth; m.classList.add("nudge");   // replay the little shake
     return;
   }
@@ -95,7 +100,7 @@ function fromHash() {
 }
 window.addEventListener("hashchange", fromHash);
 const start = ids.indexOf(location.hash.slice(1));
-show(start >= 0 ? start : 0, {scroll: false});
+show(start >= 0 ? start : 0, {scroll: false, focus: false});
 if (["explore", "method"].includes(location.hash.slice(1))) openExtra(location.hash.slice(1));
 // the data loads after this file runs: once it has, re-check a deep link past the trip page (#safety with no trip -> trip page)
 const recheck = setInterval(() => { if (window.tripAPI && window.tripAPI.stations().length) { clearInterval(recheck); if (cur > tripAt) go(cur); } }, 200);

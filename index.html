@@ -15,7 +15,7 @@
   The story is a "deck": eight full-screen <section class="page"> elements, one shown at a time (js/pages.js).
   Each page has data-mode: when a page with a .mapslot opens, pages.js moves the one story map (#mapwrap) into it
   and tells main.js which map to draw. Pages without a .mapslot have no map.
-  main.js fills the cards (#guess, #card-safety-sum, #card-time ...) and never needs to know about pages.
+  main.js fills the cards (#card-safety-sum, #card-time ...) and never needs to know about pages.
   #extra (explore map + method) stays hidden until the story ends or the header menu opens it.
 -->
 <header class="top"><div class="wrap">
@@ -28,17 +28,18 @@
 
 <main class="wrap deck" id="deck">
 
-  <!-- 1. Cover: the claim we test -->
+  <!-- 1. Cover: the question, what the reader will do, and the three measures every page uses (Roger, option A) -->
   <section class="page cover" id="cover" data-title="Cover">
     <div class="body">
       <p class="eyebrow">A Chicago reality check for newcomers</p>
-      <h1>You <s>need</s> a car in Chicago.</h1>
-      <p class="lead">Everyone says it. We checked it against city data, one trip at a time: yours.</p>
+      <h1>Do you <em>need</em> a car in Chicago?</h1>
+      <p class="lead">Pick one trip you'll really make. We compare the ways to get there with city data, on three things:</p>
       <div class="myths">
-        <div><b>"The L isn't safe."</b>The busiest stations look most dangerous, because they are the busiest.</div>
-        <div><b>"Driving saves money."</b>Most of a car's cost is paid on days you don't drive it.</div>
-        <div><b>"Transit is too slow."</b>Sometimes. It depends on the trip.</div>
+        <div><b>Safety</b>Counted per rider or per mile, not as raw totals: a busy place isn't automatically a dangerous one.</div>
+        <div><b>Time</b>Door to door on a weekday morning, including the wait and finding a parking space.</div>
+        <div><b>Money</b>What one trip really costs, including owning the car, not just the fare or the gas.</div>
       </div>
+      <p class="steps">8 pages, about 5 minutes: your trip → what you care about → safety → time → money → your verdict.</p>
     </div>
     <div class="nav"><span></span><button class="btn" data-go="next">Check my trip →</button></div>
   </section>
@@ -119,9 +120,7 @@
     <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Next →</button></div>
   </section>
 
-  <div id="guess" hidden></div>
-
-  <!-- 6. Safety for your trip: L / bus / car strips; station and driving detail folded away -->
+  <!-- 4. Safety for your trip: L / bus / car strips; station and driving detail folded away -->
   <section class="page safety" id="safety" data-title="Safety">
     <div class="body">
       <p class="eyebrow">Safety, for your trip</p>
@@ -132,7 +131,7 @@
     <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Time →</button></div>
   </section>
 
-  <!-- 7. Time -->
+  <!-- 5. Time -->
   <section class="page time" id="time" data-title="Time">
     <div class="body">
       <p class="eyebrow">Time</p>
@@ -142,24 +141,24 @@
     <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">Money →</button></div>
   </section>
 
-  <!-- 8. Money -->
+  <!-- 6. Money -->
   <section class="page money" id="money" data-title="Money">
     <div class="body"><p class="eyebrow">Money</p><div class="card" id="card-cost"></div></div>
     <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">So? →</button></div>
   </section>
 
-  <!-- 9. Verdict: the trade-off -->
+  <!-- 7. Verdict: the trade-off -->
   <section class="page verdict" id="verdict" data-title="Verdict">
     <div class="body">
       <p class="eyebrow">Your verdict</p>
       <div class="card" id="card-verdict"></div>
       <details class="more"><summary>The numbers behind it: what each hour driving saves costs you</summary><div class="card" id="card-tradeoff"></div></details>
-      <p class="small muted">There's no single right answer: it depends on what your time is worth to you, and who bears the risk of the choice.</p>
+      <p class="note">There's no single right answer: it depends on what your time is worth to you, and who bears the risk of the choice.</p>
     </div>
     <div class="nav"><button class="btn ghost" data-go="prev">← Back</button><button class="btn" data-go="next">One more thing →</button></div>
   </section>
 
-  <!-- 10. Who this leaves out (data feminism) -->
+  <!-- 8. Who this leaves out (data feminism) -->
   <section class="page leftout" id="left-out" data-title="Who this leaves out">
     <div class="body narrow">
       <p class="eyebrow">Before you trust this</p>
@@ -168,7 +167,7 @@
         <li><b>Harm that isn't reported.</b> Harassment is rarely reported, and lines with more police report more. A count of reports measures policing and reporting as much as danger.</li>
         <li><b>Anyone not on a 9-to-5 commute.</b> Trip times are for weekday mornings, 8–9 am. Night shifts, weekend trips and carers making several stops aren't modeled.</li>
         <li><b>Riders with disabilities.</b> A station being reachable doesn't mean it has an elevator; the trip page says when it doesn't.</li>
-        <li><b>People without a choice.</b> "Car or CTA?" assumes you can afford either. In many neighborhoods a third of households have no car.</li>
+        <li><b>People without a choice.</b> "Car or CTA?" assumes you can afford either. In 20 of Chicago's 77 neighborhoods, at least a third of households have no car (CMAP Community Data Snapshots).</li>
       </ul>
       <p class="small"><a href="#method">Every assumption, and which way it leans ↓</a></p>
     </div>
@@ -183,13 +182,13 @@
 <div id="extra" hidden>
 <section id="explore" class="band explore"><div class="wrap">
   <h2>Explore the map</h2>
-  <p class="muted">Every L station and neighborhood. Switch between per-rider and total to see how busy stations look more dangerous than they are. Grey stations had fewer than 10 incidents in the whole period and are not ranked. Tap a station or neighborhood to open its card.</p>
+  <p class="muted">Every L station and neighborhood. Switch between per-rider and total to see how busy stations look more dangerous than they are. Grey stations had fewer than 10 incidents in the whole period and are not ranked. Tap a station or neighborhood to open its card. On the trip cost and CTA minutes layers, a tap picks a new destination from your start.</p>
   <div class="toggle" role="radiogroup" aria-label="Show on the map">
     <button type="button" data-m="rate" aria-pressed="false">L per 100,000 entries</button>
     <button type="button" data-m="incidents" aria-pressed="false">Total incidents</button>
     <button type="button" data-m="bus" aria-pressed="false">Bus, by neighborhood</button>
     <button type="button" data-m="drive" aria-pressed="false">Driving, by neighborhood</button>
-    <button type="button" data-m="cost" aria-pressed="true">Cost, by neighborhood</button>
+    <button type="button" data-m="cost" aria-pressed="true">Car trip cost from your start</button>
     <button type="button" data-m="time" aria-pressed="false">CTA minutes from your start</button>
     <button type="button" data-m="ghost" aria-pressed="false">Ghost buses, by neighborhood</button>
   </div>
@@ -205,12 +204,37 @@
     <tr><td>CTA times follow the timetable, not actual service. We show how often buses never came (about 6 in 100 citywide, more in some neighborhoods), but that is a 2024 snapshot and isn't added into the minutes</td><td>CTA</td></tr>
     <tr><td>One citywide congestion factor (×1.589) for every drive, even against rush-hour traffic</td><td>CTA</td></tr>
     <tr><td>9 minutes to find parking everywhere, even in residential areas</td><td>CTA</td></tr>
-    <tr><td>Owning the car is spread over every trip</td><td>CTA</td></tr>
+    <tr><td>The whole cost of owning the car is charged to this one trip, though a car you own would also take you on other trips</td><td>CTA</td></tr>
     <tr><td>Parking downtown capped at a garage's daily maximum; free side streets counted as a possibility elsewhere</td><td>Car</td></tr>
     <tr><td>Walking from the parked car isn't counted</td><td>Car</td></tr>
     <tr><td>Insurance is Chicago's average for a 35-year-old with a clean US record; a newcomer with no US driving history usually pays more</td><td>Car</td></tr>
     <tr><td>Other ownership costs (depreciation, loan, registration) are AAA national averages for a new car; a used car costs less to own</td><td>CTA</td></tr>
   </tbody></table>
+  <h2>Did we rig the verdict?</h2>
+  <p>Most of the assumptions above lean toward the CTA, so we tested the verdict on 1,001 neighborhood-to-neighborhood trips. With every "how much do you care" slider in the middle, it said skip the car for 22% of trips, it depends for 65%, and a car makes sense for 13%. Turn "time" up to the top and the car wins most trips. The answer moves with the data and with you; it isn't written in advance. (Tested 11 Dec 2026.)</p>
+  <h2>Sources, and how old each one is</h2>
+  <div class="tablewrap"><table class="cmp sources"><thead><tr><th>Data</th><th>Covers</th><th>Used on</th><th></th></tr></thead><tbody>
+    <tr><td>Chicago Police crimes, CTA locations only</td><td>Dec 2023 – Nov 2026</td><td>Safety</td><td><a href="https://data.cityofchicago.org/d/ijzp-q8t2">link</a></td></tr>
+    <tr><td>CTA L station entries</td><td>Dec 2023 – Sep 2026</td><td>Safety (per entry)</td><td><a href="https://data.cityofchicago.org/d/5neh-572f">link</a></td></tr>
+    <tr><td>CTA bus ridership by route</td><td>Dec 2023 – Sep 2026</td><td>Safety (per ride)</td><td><a href="https://data.cityofchicago.org/d/jyb9-n7fm">link</a></td></tr>
+    <tr><td>Chicago traffic crashes (fatal or incapacitating injury)</td><td>Dec 2023 – Nov 2026</td><td>Safety (car)</td><td><a href="https://data.cityofchicago.org/d/85ca-t3if">link</a></td></tr>
+    <tr><td>CMAP Community Data Snapshots: miles driven, transit commuters, households without a car</td><td>latest release</td><td>Safety (rates), Who this leaves out</td><td><a href="https://cmap.illinois.gov/data/community-data-snapshots/">link</a></td></tr>
+    <tr><td>CTA GTFS timetable, stations and stops</td><td>published 6 Nov 2026</td><td>Trip, Time, Safety (routes)</td><td><a href="https://www.transitchicago.com/developers/gtfs/">link</a></td></tr>
+    <tr><td>OpenStreetMap roads (Geofabrik Illinois extract), routed with r5py</td><td>8 Dec 2026</td><td>Time (car), Safety (car route)</td><td><a href="https://download.geofabrik.de/north-america/us/illinois.html">link</a></td></tr>
+    <tr><td>TomTom Traffic Index, Chicago morning rush (+58.9%)</td><td>2025</td><td>Time (car)</td><td><a href="https://www.tomtom.com/traffic-index/chicago-traffic/">link</a></td></tr>
+    <tr><td>INRIX parking study, 9 minutes to find a space (via DNAinfo)</td><td>2017</td><td>Time (car)</td><td><a href="https://www.dnainfo.com/chicago/20170712/downtown/chicago-parking-most-expensive-in-us">link</a></td></tr>
+    <tr><td>Chi Hack Night Ghost Buses: Bus Tracker vs schedule</td><td>Dec 2023 – Sep 2024</td><td>Time, Verdict</td><td><a href="https://github.com/chihacknight/chn-ghost-buses">link</a></td></tr>
+    <tr><td>AAA Your Driving Costs (new car)</td><td>2026</td><td>Money</td><td><a href="https://mwg.aaa.com/news/press-release/september-15-2026">link</a></td></tr>
+    <tr><td>NerdWallet, Chicago full-coverage insurance</td><td>Dec 2026</td><td>Money</td><td><a href="https://www.nerdwallet.com/insurance/auto/city/chicago-il">link</a></td></tr>
+    <tr><td>Chicago City Clerk, city sticker</td><td>2026</td><td>Money</td><td><a href="https://chicityclerk.com/node/8710">link</a></td></tr>
+    <tr><td>ParkChicago meter rates</td><td>2026</td><td>Money (parking)</td><td><a href="https://parkchicago.com/rates-hours">link</a></td></tr>
+    <tr><td>Parksy, Loop garage daily maximums</td><td>Nov 2026</td><td>Money (parking)</td><td><a href="https://www.parksy.com/costs/us/il/the-loop">link</a></td></tr>
+    <tr><td>SpotHero, neighborhood commuter parking</td><td>Dec 2026</td><td>Money (parking)</td><td><a href="https://spothero.com/destination/chicago/wicker-park-parking">link</a></td></tr>
+    <tr><td>CTA fares (no change in 2026)</td><td>2026</td><td>Money</td><td><a href="https://www.transitchicago.com/fares/">link</a></td></tr>
+    <tr><td>National Safety Council, deaths by transportation mode (US)</td><td>last 10 years</td><td>Safety, Verdict (context only)</td><td><a href="https://injuryfacts.nsc.org/home-and-community/safety-topics/deaths-by-transportation-mode/">link</a></td></tr>
+    <tr><td>NHTSA, US traffic deaths per mile driven</td><td>2024</td><td>Safety (car detail)</td><td><a href="https://www.nhtsa.gov/press-releases/nhtsa-estimates-39345-traffic-fatalities-2024">link</a></td></tr>
+    <tr><td>Chicago minimum wage, $17.05 an hour (City of Chicago, via ABC7)</td><td>from 1 Jul 2026</td><td>Verdict (trade-off)</td><td>–</td></tr>
+  </tbody></table></div>
   <h2>What these numbers are</h2>
   <div id="methodtext" class="small muted"></div>
   <p class="small"><a href="#cover">↑ Back to the start of the story</a></p>
