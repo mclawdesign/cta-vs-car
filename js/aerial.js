@@ -62,7 +62,6 @@ function renderLead() {
   const T = A.totals, sv = [];
   A.best.forEach((row, i) => row.forEach((b, j) => { if (b) sv.push(cta(A.ids[i], A.ids[j]) - b[6]); }));
   el.innerHTML = `The L was built to bring people downtown. Getting <em>across</em> town often means riding into the Loop and back out, so people who can afford it buy a car.
-    The idea: ${T.hubs} hubs on CTA stations, linked by ${T.links} short flights. You ride the CTA to a hub, fly, and ride on.
     In this design it beats the CTA on <b>${num(T.pairs_helped)}</b> of Chicago's ${num(T.pairs)} neighborhood-to-neighborhood trips, by ${Math.round(d3.median(sv))} minutes in the middle case and up to ${Math.round(d3.max(sv))}.
     It rarely beats driving yourself. It's for people who'd buy a car because the CTA is too slow, not for people saving money.`;
 }
