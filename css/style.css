@@ -854,11 +854,13 @@ h3.sub{margin-top:56px}
 .page.fly{padding-top:0}
 .fly .body{display:block}
 .flyhero{position:relative;margin:0 calc(50% - 50vw);width:100vw;height:calc(100dvh - 57px);min-height:480px}
-.flyhero img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
+.flyhero img{display:block;width:100%;height:100%;object-fit:cover;object-position:12% 45%}   /* keep the CTA station on the left in view (Roger) */
+@media (max-width:700px){.flyhero img{object-position:30% 45%}}
 /* the picture fades into the black page from about halfway down, so the headline reads on it */
 .flyhero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 45%,rgba(0,0,0,.75) 75%,#000 100%);pointer-events:none}
 .flyhero figcaption{position:absolute;left:0;right:0;bottom:clamp(20px,6vh,64px);z-index:1;width:min(1320px,92vw);margin:0 auto}
 .flyhero h2{font-size:clamp(48px,min(8vw,13vh),140px);line-height:.92;margin:.1em 0 0;max-width:14ch}
+.flyhero .herolead{max-width:46ch;margin:14px 0 0;font-size:clamp(17px,1.5vw,22px);line-height:1.45;color:var(--ink)}
 .flyintro{max-width:760px;margin:clamp(20px,4vh,40px) 0 0}
 .flyintro .lead{font-size:clamp(17px,1.4vw,20px);color:var(--ink)}
 .scrollcue{margin:28px 0 0;font-size:14px;color:var(--muted)}
