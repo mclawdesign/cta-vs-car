@@ -3,20 +3,19 @@
 //   no_car      = % of homes with no car            green → blue  (the "live without one" answer)
 //   car_commute = % of commuters who drive to work  yellow → red  (the "you need a car" answer)
 // Each map uses 5 colour steps (d3.scaleThreshold) whose lightness changes a lot from step to step,
-// so you can tell the high areas from the low ones. Hyde Park and Clearing are labelled as the two ends.
+// so you can tell the high areas from the low ones. Each map's caption compares Chicago with the US (Roger 2026-12-15:
+// the page shows that Chicago has both answers, not which area is highest or lowest).
 // Hover or tap an area for its name and both numbers. Data: CMAP Community Data Snapshots (ACS 2020-24).
 {
 const MAPS = {
   no_car:      {breaks: [10, 20, 30, 40], colors: ["#d9f7c4", "#8fe0a6", "#3fbfae", "#2a86d1", "#2546c9"]},
   car_commute: {breaks: [50, 60, 70, 80], colors: ["#fff1a8", "#ffc94a", "#f78b2b", "#ec4a22", "#c8001f"]},
 };
-const MARK = ["Hyde Park", "Clearing"];
 const tip = document.getElementById("ibtip");
 let geo, data;
 
 Promise.all([d3.json("data/areas_geo.json"), d3.json("data/intro.json")]).then(([g, d]) => {
   geo = g; data = d;
-  document.getElementById("ib-nocar").textContent = Math.round(d.city.no_car) + "%";
   document.getElementById("ib-nocarn").textContent = d3.format(",")(Math.round(d.city.households_no_car / 1000) * 1000);
   Object.keys(MAPS).forEach((k) => { document.getElementById("ib-cap-" + k).textContent = Math.round(d.city[k]) + "%"; });
   document.querySelectorAll(".ibmap").forEach((fig) => {
@@ -40,14 +39,6 @@ function draw(fig) {
   svg.append("g").selectAll("path").data(geo.features).join("path")
     .attr("d", path).attr("fill", (f) => color(area(f)[k])).attr("stroke", "#000").attr("stroke-width", 0.5)
     .on("pointermove", (e, f) => showTip(e, f)).on("pointerleave", () => { tip.hidden = true; });
-  const lab = svg.append("g").selectAll("g").data(geo.features.filter((f) => MARK.includes(area(f).name))).join("g")
-    .attr("transform", (f) => `translate(${path.centroid(f)})`);
-  lab.append("circle").attr("r", 3.5).attr("fill", "#fff").attr("stroke", "#000");
-  // Hyde Park is on the lake edge, so its label goes to the left of the dot
-  const west = (f) => area(f).name === "Hyde Park";
-  lab.append("text").attr("class", "iblabel").attr("x", (f) => west(f) ? -7 : 7).attr("y", 4)
-    .attr("text-anchor", (f) => west(f) ? "end" : "start")
-    .text((f) => `${area(f).name} ${Math.round(area(f)[k])}%`);
   // legend: one swatch per step, with its range under it
   const b = m.breaks;
   const ranges = [`<${b[0]}%`, ...b.slice(0, -1).map((x, i) => `${x}–${b[i + 1]}`), `${b[b.length - 1]}%+`];

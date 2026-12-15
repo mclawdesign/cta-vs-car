@@ -336,7 +336,8 @@ table.cmp.sources td:first-child{color:var(--ink)}
 .ibmap figcaption span{grid-column:1/-1;font-size:15px;color:var(--ink-2)}
 .ibmap figcaption b{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:clamp(40px,min(4vw,7vh),64px);line-height:1}
 .ibmap[data-k=no_car] figcaption b{color:var(--cta)}.ibmap[data-k=car_commute] figcaption b{color:var(--car)}
-.ibmap figcaption small{font-size:13px;color:var(--muted)}
+.ibmap figcaption small{font-size:15px;color:var(--ink-2)}
+.ibmap figcaption small .us{font:inherit;font-weight:600;color:var(--ink)}
 .ibsvg{height:min(52vh,560px);min-height:260px}
 .ibsvg svg{display:block}
 .ibsvg path{cursor:pointer}.ibsvg path:hover{stroke:#fff;stroke-width:1.5}
