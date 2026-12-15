@@ -83,7 +83,9 @@ function renderAerial() {
 function drawFlyMap(el) {
   const W = el.clientWidth, H = el.clientHeight;
   if (!W || !H) return;
-  const proj = d3.geoMercator().fitExtent([[8, 8], [W - 8, H - 8]], S.areaGeo), path = d3.geoPath(proj);
+  // on a wide screen the trip panel floats over the left of the map: fit the city into the space beside it
+  const panel = document.querySelector(".flypanel"), side = panel && getComputedStyle(panel).position === "absolute" ? panel.offsetWidth + 32 : 8;
+  const proj = d3.geoMercator().fitExtent([[side, 8], [W - 8, H - 8]], S.areaGeo), path = d3.geoPath(proj);
   const svg = d3.select(el).selectAll("svg").data([0]).join("svg").attr("viewBox", `0 0 ${W} ${H}`)
     .attr("role", "img").attr("aria-label", "Map: how many minutes faster each neighborhood gets with the new idea, from the one you tapped");
   const layer = (n) => svg.selectAll(`g.${n}`).data([0]).join("g").attr("class", n);
