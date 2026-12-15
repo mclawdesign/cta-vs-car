@@ -863,6 +863,7 @@ h3.sub{margin-top:56px}
 .flyhero .herolead{max-width:46ch;margin:14px 0 0;font-size:clamp(17px,1.5vw,22px);line-height:1.45;color:var(--ink)}
 .flyintro{max-width:760px;margin:clamp(20px,4vh,40px) 0 0}
 .flyintro .lead{font-size:clamp(17px,1.4vw,20px);color:var(--ink)}
+.flylinks{display:flex;flex-wrap:wrap;gap:8px 28px}
 .scrollcue{margin:28px 0 0;font-size:14px;color:var(--muted)}
 /* the play map: full width; on a wide screen the trip panel floats on the map's empty west side */
 .flyplay{position:relative;margin:clamp(40px,8vh,90px) 0 20px}
