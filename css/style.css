@@ -323,8 +323,10 @@ table.cmp.sources td:first-child{color:var(--ink)}
 .say{margin:0;border-top:6px solid var(--c);padding-top:14px}
 .say.car{--c:var(--car)}.say.cta{--c:var(--cta)}
 .say p{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:clamp(34px,min(4.4vw,7vh),76px);line-height:1;margin:0;color:var(--ink)}
-.both .body{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.6fr);gap:clamp(20px,3vw,48px);align-items:start}
-.both h2{font-size:clamp(40px,min(5vw,9vh),84px)}
+.page.both>*{max-width:none}
+.both .body{display:grid;grid-template-columns:minmax(280px,.62fr) minmax(0,2.2fr);gap:clamp(20px,3vw,56px);align-items:stretch;min-height:0}
+.both .bothtext{align-self:center}
+.both h2{font-size:clamp(40px,min(4vw,8vh),68px)}
 .ibnote{font-size:16px;color:var(--ink-2);max-width:40ch}
 .vs{margin:4px 0 14px}
 .vslabel{font-size:15px;color:var(--ink-2);margin:10px 0 2px}
@@ -337,21 +339,21 @@ table.cmp.sources td:first-child{color:var(--ink)}
 .more summary{cursor:pointer;color:var(--ink)}
 .more ul{padding-left:18px;margin:8px 0}.more li{margin-bottom:6px}
 .more .src{font-size:12px;color:var(--muted)}
-.ibmaps{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,32px)}
-.ibmap{margin:0;display:flex;flex-direction:column;gap:6px}
+.ibmaps{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,32px);min-height:0}
+.ibmap{margin:0;display:flex;flex-direction:column;gap:6px;min-height:0}
 .ibmap figcaption{display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:10px}
-.ibmap figcaption span{grid-column:1/-1;font-size:15px;color:var(--ink-2)}
+.ibmap figcaption span{grid-column:1/-1;font-size:17px;color:var(--ink)}
 .ibmap figcaption b{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:clamp(40px,min(4vw,7vh),64px);line-height:1}
 .ibmap[data-k=no_car] figcaption b{color:var(--cta)}.ibmap[data-k=car_commute] figcaption b{color:var(--car)}
 .ibmap figcaption small{font-size:15px;color:var(--ink-2)}
 .ibmap figcaption small .us{font:inherit;font-weight:600;color:var(--ink)}
-.ibsvg{height:min(52vh,560px);min-height:260px}
+.ibsvg{flex:1;min-height:300px}
 .ibsvg svg{display:block}
 .ibsvg path{cursor:pointer}.ibsvg path:hover{stroke:#fff;stroke-width:1.5}
 .iblabel{fill:#fff;font:600 12px var(--body);paint-order:stroke;stroke:#000;stroke-width:3px}
 .iblegend{display:flex;gap:3px}
-.iblegend div{flex:1;display:grid;gap:3px;font-size:11px;color:var(--ink-2);text-align:center}
-.iblegend i{display:block;height:10px;border-radius:2px}
+.iblegend div{flex:1;display:grid;gap:3px;font-size:13px;color:var(--ink-2);text-align:center}
+.iblegend i{display:block;height:12px;border-radius:2px}
 .ibtip{position:absolute;pointer-events:none;background:var(--surface-2);border:1px solid var(--faint);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;width:180px;z-index:2}
 .yourlife h1{font-size:clamp(44px,min(7vw,11vh),128px);line-height:.95}
 .yourlife h1 span{display:block}
@@ -362,7 +364,7 @@ table.cmp.sources td:first-child{color:var(--ink)}
 @media (max-width:820px){
   .twosays{grid-template-columns:1fr}
   .both .body{grid-template-columns:1fr}
-  .ibsvg{height:46vh}
+  .ibsvg{flex:none;height:56vh}
 }
 #excard .big{font-size:clamp(32px,3.4vw,52px)}
 
