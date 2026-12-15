@@ -61,7 +61,13 @@
       <div class="bothtext">
         <p class="eyebrow">Both answers have evidence</p>
         <h2>It depends where you live.</h2>
-        <p class="ibnote" id="ib-note">Chicago is a city where you can drive or ride transit. Far more homes here live without a car than in the rest of the US, yet most commuters still drive. Which one fits you depends on where you live.</p>
+        <div class="vs">
+          <p class="vslabel">Homes with no car</p>
+          <p class="vsrow"><span class="vsc" style="--c:var(--cta)"><small>Chicago</small><b class="tnum">27%</b></span><em>vs</em><span class="vsc"><small>US</small><b class="tnum">8%</b></span></p>
+          <p class="vslabel">Commuters who drive to work</p>
+          <p class="vsrow"><span class="vsc" style="--c:var(--car)"><small>Chicago</small><b class="tnum">66%</b></span><em>vs</em><span class="vsc"><small>US</small><b class="tnum">91%</b></span></p>
+        </div>
+        <p class="ibnote" id="ib-note">Chicago has both: far more homes without a car than the rest of the US, but most people here still drive to work. The maps show where each is true.</p>
         <details class="more">
           <summary>More data</summary>
           <ul>
@@ -75,8 +81,8 @@
         </details>
       </div>
       <div class="ibmaps">
-        <figure class="ibmap" data-k="no_car"><figcaption><span>Chicago homes with no car</span><b class="tnum" id="ib-cap-no_car">27%</b><small>US: <b class="us">8%</b></small></figcaption><div class="ibsvg"></div><div class="iblegend"></div></figure>
-        <figure class="ibmap" data-k="car_commute"><figcaption><span>Chicago commuters who drive to work</span><b class="tnum" id="ib-cap-car_commute">66%</b><small>US: <b class="us">91%</b></small></figcaption><div class="ibsvg"></div><div class="iblegend"></div></figure>
+        <figure class="ibmap" data-k="no_car"><figcaption><span>Homes with no car, by neighborhood</span></figcaption><div class="ibsvg"></div><div class="iblegend"></div></figure>
+        <figure class="ibmap" data-k="car_commute"><figcaption><span>Commuters who drive to work, by neighborhood</span></figcaption><div class="ibsvg"></div><div class="iblegend"></div></figure>
         <div class="ibtip" id="ibtip" hidden></div>
       </div>
     </div>

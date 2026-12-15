@@ -17,7 +17,6 @@ let geo, data;
 Promise.all([d3.json("data/areas_geo.json"), d3.json("data/intro.json")]).then(([g, d]) => {
   geo = g; data = d;
   document.getElementById("ib-nocarn").textContent = d3.format(",")(Math.round(d.city.households_no_car / 1000) * 1000);
-  Object.keys(MAPS).forEach((k) => { document.getElementById("ib-cap-" + k).textContent = Math.round(d.city[k]) + "%"; });
   document.querySelectorAll(".ibmap").forEach((fig) => {
     draw(fig);
     new ResizeObserver(() => draw(fig)).observe(fig.querySelector(".ibsvg"));
