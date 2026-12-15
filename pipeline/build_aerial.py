@@ -5,7 +5,8 @@ Roger's CSI project "Coordinating the Connection", Phase 1 network (plan v3.4 hu
 decided with Roger on 2026-12-15): 10 hubs, 33 links, 6-seat aircraft. A drone trip has three parts:
 
     CTA to a hub  ->  fly to another hub  ->  CTA from that hub to where you're going
-(best_ride: the same, but a rideshare to and from the hubs instead of the CTA: "ride + fly + ride")
+(solve("ride") tries a rideshare to and from the hubs instead. Checked 2026-12-15: it beats a direct Lyft on only
+91 pairs at 2-3x its price, so the site uses CTA access only, as Roger chose.)
 
   access  = CTA minutes from your neighborhood to the hub's neighborhood (data/od.json, weekday 8-9 am, already
             includes walking, waiting and transfers). If the hub is in your own neighborhood: HUB_WALK minutes.
@@ -17,9 +18,10 @@ decided with Roger on 2026-12-15): 10 hubs, 33 links, 6-seat aircraft. A drone t
 For every pair of neighborhoods we try all 33 links in both directions and keep the fastest. The result is kept
 only if it beats the CTA by at least MIN_SAVE minutes; otherwise the cell is null ("the drone doesn't help here").
 
-Fare (Roger, 2026-12-15): the same as a Lyft between the two hubs' neighborhoods (data/rideshare.json, Lyft's
-Chicago rate card at rush hour), averaged over both directions, plus the CTA fare for the ground legs (the site adds
-that). Real-world references are far higher today (see meta.references); this is the price the design aims for.
+Fare (Roger, 2026-12-15): the target is FARE_X_LYFT (1.25) times a Lyft between the two hubs' neighborhoods
+(data/rideshare.json, Lyft's Chicago rate card at rush hour), averaged over both directions, plus the CTA fare for
+the ground legs (the site adds that). Real-world prices are far higher today (see meta.references); this is the
+price the design aims for, for people who would otherwise drive.
 
 Precision: neighborhood to neighborhood, like the rest of the site. "CTA to the hub" is CTA to the hub's
 neighborhood centre, not to the exact station.
@@ -32,6 +34,7 @@ import json, csv, shutil
 
 HUB_WALK = 10        # minutes to walk to a hub in your own neighborhood
 HUB_PROCESS = 8      # check in + board + get off (plan §1)
+FARE_X_LYFT = 1.25   # the target fare, times a Lyft between the hubs
 MIN_SAVE = 5         # a drone trip must beat the CTA by at least this to count
 HEADWAY = {"A": {"peak": 15, "mid": 30, "eve": 60},      # minutes between flights, each direction (plan §24)
            "B": {"peak": 20, "mid": 40, "eve": 60},
@@ -75,7 +78,7 @@ for L in plan["links"]:
     links.append(dict(id=L["id"], a=hub_keys.index(L["a"]), b=hub_keys.index(L["b"]), tier=L["tier"],
                       corridor=L["corridor"], km=L["km"], block=L["block"], headway=hw,
                       flights_day=L["flights_day"], seats_day=L["seats_day"],
-                      fare=round(lyft(HUBS[L["a"]]["ca"], HUBS[L["b"]]["ca"]), 2)))
+                      fare=round(FARE_X_LYFT * lyft(HUBS[L["a"]]["ca"], HUBS[L["b"]]["ca"]), 2)))
 
 RIDE_WAIT = 5        # minutes waiting for a rideshare pickup (not in the data; our allowance)
 
@@ -117,7 +120,6 @@ def solve(leg):
     return best, helped
 
 best, helped = solve("cta")
-best_ride, helped_ride = solve("ride")
 hubs_out = []
 for key, h in HUBS.items():
     p = plan["hubs"][key]
@@ -125,19 +127,19 @@ for key, h in HUBS.items():
                          pads=p["pads"], flights_day=p["flights"], dep_peak_h=p["dep_peak_h"], links=p["links"]))
 
 pairs = len(ids) * (len(ids) - 1)
-out = dict(ids=ids, hubs=hubs_out, links=links, best=best, best_ride=best_ride, periods=PERIODS,
-  totals=dict(plan["totals"], hubs=len(hubs_out), links=len(links), pairs_helped=helped, pairs_helped_ride=helped_ride, pairs=pairs),
+out = dict(ids=ids, hubs=hubs_out, links=links, best=best, periods=PERIODS,
+  totals=dict(plan["totals"], hubs=len(hubs_out), links=len(links), pairs_helped=helped, pairs=pairs),
   meta=dict(
     version="Phase 1 (plan v3.4 network, v3.5 timetable), 2026-12-15",
     service="Weekdays 07:00-22:00. Peak 07:00-09:30 and 16:00-19:00. 6-seat aircraft, 14-minute turnaround.",
-    assumptions=dict(hub_walk=HUB_WALK, ride_wait=RIDE_WAIT, hub_process=HUB_PROCESS, min_save=MIN_SAVE, speed_kmh=150, detour=1.15, taxi_climb_min=3),
+    assumptions=dict(hub_walk=HUB_WALK, ride_wait=RIDE_WAIT, hub_process=HUB_PROCESS, min_save=MIN_SAVE, fare_x_lyft=FARE_X_LYFT, speed_kmh=150, detour=1.15, taxi_climb_min=3),
     method=("Door to door = CTA to the hub's neighborhood (od.json, weekday 8-9 am, includes walking and waiting; "
             f"{HUB_WALK} min walk if the hub is in your own neighborhood) + {HUB_PROCESS} min to check in and board + "
             "half the morning headway as the average wait + the flight + CTA from the other hub to your destination. "
             "All 33 links are tried both ways and the fastest kept; it is shown only if it beats the CTA by "
             f"at least {MIN_SAVE} minutes."),
     link_rules="A link must be at least 6 km, save at least 20 minutes against the CTA for the neighborhoods around its hubs, and avoid the Loop's airspace (flying over the lake where needed). The Clark/Lake gateway links only to the two airports.",
-    fare="The same as a Lyft between the two hubs' neighborhoods (Lyft's Chicago rate card at rush hour, no surge or tip), plus the CTA fare for the ground legs.",
+    fare=f"Target: {FARE_X_LYFT} times a Lyft between the two hubs' neighborhoods (Lyft's Chicago rate card at rush hour, no surge or tip), plus the CTA fare for the ground legs.",
     demand="Links were chosen with Census LODES 2024 home-to-work flows and City of Chicago rideshare trips (Sep 12-18, 2026), aggregated to neighborhoods.",
     references=[
       "Blade (New York): Manhattan-JFK helicopter seats from $195, about 5 minutes in the air (blade.com/jfk, Dec 2026).",
@@ -146,4 +148,4 @@ out = dict(ids=ids, hubs=hubs_out, links=links, best=best, best_ride=best_ride, 
       "Shenzhen: about 2,250 cargo-drone flights a day (2025), the busiest low-altitude network running."]))
 json.dump(out, open("data/aerial.json", "w"), separators=(",", ":"))
 shutil.copy("data-raw/drone/timetable-weekday.csv", "data/drone_timetable.csv")
-print(f"wrote data/aerial.json: beats the CTA on {helped} of {pairs} pairs by CTA to the hub, {helped_ride} by rideshare to the hub")
+print(f"wrote data/aerial.json: the drone beats the CTA on {helped} of {pairs} neighborhood pairs")

@@ -836,3 +836,43 @@ h3.sub{margin-top:56px}
   .safety .sgroup{margin-top:2px}
   .srow .say{margin-top:2px}
 }
+
+/* ---------- A new idea: the drone (js/aerial.js) ---------- */
+/* the verdict's teaser: one sharp line that sends you to the New idea page */
+.newway{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:baseline;margin:14px 0 0;padding:12px 16px;
+  border:1px solid var(--ink);border-radius:12px;text-decoration:none;background:linear-gradient(90deg,rgba(245,211,107,.12),transparent 70%)}
+.newway:hover{background:linear-gradient(90deg,rgba(245,211,107,.22),transparent 80%)}
+.newway .nwtag{grid-row:span 2;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f5d36b;border:1px dashed #f5d36b;padding:2px 8px;align-self:center}
+.newway b{font-size:clamp(22px,2.4vw,30px);line-height:1.1}
+.newway span:last-child{font-size:14px;color:var(--ink-2)}
+.newway.quiet{border-color:var(--faint)}
+/* the play map */
+.flymap{width:100%;height:min(62vh,560px);min-height:340px}
+.flymap svg{display:block;width:100%;height:100%}
+.flymap .area{cursor:pointer}
+.flymap .area:hover{stroke:#f5d36b;stroke-width:1.5}
+.flymap .hublab{font-size:11px;fill:var(--ink);paint-order:stroke;stroke:#000;stroke-width:3px}
+.flykey{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:6px 0 0}
+.flykey .sw{display:inline-block;width:80px;height:10px;background:linear-gradient(90deg,#1d1c1a,#f5d36b)}
+.flykey .hubkey{display:inline-block;width:8px;height:8px;border:1.5px solid var(--ink);transform:rotate(45deg);margin-left:12px}
+.flybtns{display:flex;flex-wrap:wrap;gap:4px 24px;margin:4px 0 0}
+#fly-out .big{margin:10px 0 4px}
+.mbar .track.stack{display:flex}
+.mbar .track.stack i{height:100%}
+.flylegs{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px}
+.flylegs li{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:4px 0 4px 12px;border-left:4px solid var(--c)}
+.flylegs li span{font-size:14px}
+.flylegs li small{grid-column:1/-1;font-size:12px;color:var(--muted)}
+/* "See all the data" */
+.flydata{width:min(1000px,94vw);max-height:88vh;padding:0 28px 28px;background:var(--surface);color:var(--ink);border:1px solid var(--faint);border-radius:14px}
+.flydata::backdrop{background:rgba(0,0,0,.75)}
+.flydata .fdhead{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0 10px;background:var(--surface);z-index:1}
+.flydata h2{margin:0;font-size:clamp(26px,3vw,38px)}
+.flydata .tiles{margin:10px 0 14px}
+.flydata h3{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:24px;margin:26px 0 8px}
+.flydata p,.flydata li{font-size:15px;color:var(--ink-2);max-width:78ch}
+.flydata .tscroll{overflow-x:auto}
+.flydata table{border-collapse:collapse;width:100%;font-size:13px}
+.flydata th,.flydata td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.flydata th{color:var(--muted);font-weight:600}
+.flydata .n{text-align:right;font-variant-numeric:tabular-nums}

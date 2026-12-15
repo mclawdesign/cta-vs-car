@@ -63,3 +63,14 @@ raw (Data Portal / CNT / ACS)
 Numbers for the 3 intro pages (cover, "Both are true" map, "Your life"): % households with no car and % commuters
 who drive, per community area and citywide, from CMAP Community Data Snapshots 2026 (ACS 2020-24),
 `data-raw/cmap_cca_2026_full.geojson`. Run `python3 pipeline/build_intro.py`.
+
+## Drone（A new idea 頁，Roger 嘅 CSI Phase 1）
+```
+data-raw/drone/links-and-hubs.json + timetable-weekday.csv   (CSI plan v3.5：10 個 hub、33 條航線)
+  → pipeline/build_aerial.py        (幾秒) → data/aerial.json（77×77 最快 drone trip）+ data/drone_timetable.csv
+  → pipeline/build_aerial_legs.py   (r5py，雲端都跑得，大約 20 分鐘) → data/aerial_legs.json（去／離 hub 搭邊條線）
+  → js/aerial.js：Verdict 嘅「A new way?」卡、New idea 地圖、See all the data
+```
+- Drone 一程 = CTA 去 hub（od.json）+ 8 分鐘 check-in + 班次間隔 ÷ 2 + 飛行 + CTA 離 hub。試晒 33 條航線，揀最快；要快過 CTA 最少 5 分鐘先算。
+- 票價目標 = 兩個 hub 社區之間 Lyft 價 × 1.25（Roger 2026-12-15），再加 CTA 車費。
+- 社區級精度：「CTA 去 hub」用嘅係去 hub 所在社區中心嘅時間。

@@ -7,9 +7,7 @@
 // Ways and data:
 //   bike       data/bike.json      (pipeline/build_bike.py: r5py bike minutes + miles, cyclist crashes along the route)
 //   rideshare  data/rideshare.json (pipeline/build_rideshare.py: City of Chicago TNP trips, averages per area pair)
-//   flight     NOT on this page any more: it has its own page, "A new idea" (renderFly below). NO data. Work in progress from Roger's CSI project "Coordinating the Connection": until its speeds and
-//              timetable are designed, it uses placeholder targets (faster than a rideshare, priced a little under one).
-//              It is drawn dashed, kept out of the best/worst range the others are scored on, and never counts in the verdict.
+//   flight     NOT on this page: it has its own page, "A new idea" (js/aerial.js, data/aerial.json).
 // main.js owns the trip and shares it through window.storyAPI (S below); it calls renderBeyond() from render().
 {
 const S = window.storyAPI;
@@ -22,11 +20,6 @@ const mget = (data, ix, key, f, t) => { if (!data || !data[key]) return null; co
 const DIVVY = {unlock: 1, perMin: 0.20, annual: 143.90, freeMin: 45, memberOver: 0.19,
   source: "Divvy, checked 11 Dec 2026: a single ride is $1 to unlock + $0.20 a minute on a classic bike; Annual is $143.90 a year, with the first 45 minutes of every classic ride included, then $0.19 a minute (divvybikes.com/pricing). E-bikes cost more."};
 const DOCK_MIN = 5;   // our allowance to walk to a Divvy dock and from one at the other end (not measured)
-
-// The flight ("A new idea" page) is WORK IN PROGRESS: placeholder starting targets the reader can move, not a model. Roger's expectation (2026-12-11): much faster
-// than the CTA, faster than a rideshare, priced around a rideshare and ideally a little under it.
-const AIR = {timeVsRide: 0.6,   // door to door, 60% of the rideshare's time
-             costVsRide: 0.9};  // 90% of the rideshare's price
 
 function bikeTrip(f, t) {
   const min = mget(bike, bikeIx, "bike", f, t);
@@ -180,7 +173,7 @@ function drawMix(L) {
 /* ---------- the page ---------- */
 window.renderBeyond = renderBeyond;
 function renderBeyond() {
-  renderFly();
+  if (window.renderAerial) renderAerial();   // js/aerial.js: the "A new idea" page and the verdict's teaser
   const head = document.getElementById("bey-head");
   if (!head) return;
   const L = lanes();
@@ -201,50 +194,6 @@ function renderBeyond() {
     <li><b>Scores</b>: for each of time, cost and safety, the best of CTA, car, bike and rideshare on this trip scores 100 and the worst scores 0; the rest sit in between. The overall score weights the three by how much you care about each (About you page). A score only compares these ways on this trip; it isn't a grade for the city.</li>
     <li><b>Mix your week</b>: CTA fares stop at the 7-day pass; Divvy uses single rides or an Annual membership, whichever is cheaper; the car's month includes owning it, so it costs the same however few trips you drive.</li></ul>`);
 }
-
-/* ---------- the "A new idea" page: low-altitude flight (work in progress) ---------- */
-// Roger's CSI project "Coordinating the Connection": passenger drones between hubs built on CTA stations,
-// with each neighborhood under a route setting its own rules. Nothing here is measured. The reader moves two
-// sliders (how fast and how pricey, compared with a rideshare on the same trip) and sees where a flight would land.
-const fly = {timeVsRide: AIR.timeVsRide, costVsRide: AIR.costVsRide};
-function renderFly() {
-  const el = document.getElementById("fly-try");
-  if (!el) return;
-  const W = week();
-  if (!W) { el.innerHTML = `<p class="lead">Pick a start and a destination first, and the flight is priced for your trip.</p>`; return; }
-  const T = W.T, Rd = rideTrip(S.selArea.id, S.destArea.id);
-  if (!Rd) { el.innerHTML = `<p class="lead">The rideshare prices are still loading.</p>`; return; }
-  const ft = Math.max(5, Math.round(Rd.min * fly.timeVsRide)), fc = Rd.total * fly.costVsRide, money = d3.format("$,.2f");
-  const rows = [
-    {name: "CTA", mode: "l", t: T.transit, c: T.fare},
-    {name: "Your own car", mode: "car", t: T.car, c: W.perTrip},
-    {name: "Rideshare", mode: "ride", t: Rd.min, c: Rd.total},
-    {name: "Low-altitude flight", mode: "air", t: ft, c: fc, spec: true}];
-  const tMax = d3.max(rows, (r) => r.t), cMax = d3.max(rows, (r) => r.c);
-  const bar = (r, v, max, txt) => `<div class="mbar"><span style="color:${MODE[r.mode].color}">${r.name}</span><span class="track"><i style="width:${(100 * v / max).toFixed(1)}%;${r.spec ? "background:repeating-linear-gradient(45deg,var(--ink-2) 0 2px,transparent 2px 6px);outline:1px dashed var(--ink-2)" : `background:${MODE[r.mode].color}`}"></i></span><b class="tnum">${txt}</b></div>`;
-  const saved = T.transit - ft;
-  el.innerHTML = `
-    <p class="lead">${tripName()}, priced against a rideshare on the same trip. Move the sliders: these are targets to design for, not facts.</p>
-    <div class="flyctl">
-      <label><span>Door-to-door time: <b>${Math.round(fly.timeVsRide * 100)}%</b> of a rideshare's</span>
-        <input type="range" min="30" max="100" step="5" value="${Math.round(fly.timeVsRide * 100)}" data-fly="timeVsRide" aria-label="Flight time as a share of the rideshare's time"></label>
-      <label><span>Fare: <b>${Math.round(fly.costVsRide * 100)}%</b> of a rideshare's</span>
-        <input type="range" min="40" max="200" step="5" value="${Math.round(fly.costVsRide * 100)}" data-fly="costVsRide" aria-label="Flight fare as a share of the rideshare's price"></label>
-    </div>
-    <div class="mbars"><p class="leg">Each way, door to door</p>${rows.map((r) => bar(r, r.t, tMax, mins(r.t))).join("")}
-      <p class="leg">One-way price</p>${rows.map((r) => bar(r, r.c, cMax, money(r.c))).join("")}</div>
-    <p class="big mixsay">At these settings a flight saves ${mins(Math.max(0, saved))} compared with the CTA and costs ${money(fc - T.fare)} more, ${fc < Rd.total ? `${money(Rd.total - fc)} less than a rideshare` : `${money(fc - Rd.total)} more than a rideshare`}.</p>
-    <p class="note">${fc > Rd.total ? "Priced above a rideshare, most people would just call a car: the design has to bring the fare down." : "Under a rideshare's price is the goal: pooled seats and hubs on stations the city already owns are how the design tries to get there."}</p>`;
-  el.oninput = (e) => {
-    const s = e.target.closest("[data-fly]");
-    if (!s) return;
-    fly[s.dataset.fly] = +s.value / 100;
-    const keep = s.dataset.fly;
-    renderFly();
-    el.querySelector(`[data-fly="${keep}"]`).focus();
-  };
-}
-window.renderFly = renderFly;
 
 // bike and rideshare load on their own; a missing file just leaves its lane empty
 d3.json("data/bike.json").then((b) => { bike = b; bikeIx = new Map(b.ids.map((id, i) => [id, i])); renderBeyond(); }).catch(() => {});
