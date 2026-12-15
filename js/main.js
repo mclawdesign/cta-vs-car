@@ -1189,7 +1189,9 @@ const storyEl = document.getElementById("storymap"), exEl = document.getElementB
 // storyAPI: what js/beyond.js (the Other ways page) reads from this file. Getters, so it always sees the current trip.
 window.storyAPI = {week, modeRisk, odGet, metres, mins, levelShort, pctRank, fine, esc, fmt, tripName, MODE,
   get habits() { return habits; }, get meta() { return meta; }, get startPt() { return startPt; }, get destPt() { return destPt; },
-  get selArea() { return selArea; }, get destArea() { return destArea; }, get lastMyth() { return lastMyth; }};
+  get selArea() { return selArea; }, get destArea() { return destArea; }, get lastMyth() { return lastMyth; },
+  // for js/aerial.js (the "A new idea" map)
+  get areas() { return areas; }, get areaGeo() { return areaGeo; }, get lineGeo() { return lineGeo; }, get od() { return od; }, LINE_COLOR};
 
 // tripAPI: the few things js/picker.js and js/pages.js need from this file
 window.tripAPI = {

@@ -214,6 +214,8 @@
     <div class="body">
       <p class="eyebrow">Your verdict</p>
       <div class="card" id="card-verdict"></div>
+      <!-- "A new way?": a teaser for the New idea page, on every trip (js/aerial.js) -->
+      <div id="verdict-newway"></div>
       <!-- the same "how much do you care" sliders as the About you page, kept in sync: move one and the
            verdict above slides to its new answer (d3.transition in updateVerdict, main.js) -->
       <fieldset class="habits care vcare"><legend>Try it: how much do you care about…</legend>
@@ -248,32 +250,39 @@
     <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">A new idea →</button></div>
   </section>
 
-  <!-- 7c. A new idea: low-altitude flight, from Roger's CSI project. Work in progress, no data (js/beyond.js renderFly) -->
+  <!-- 7c. A new idea: low-altitude flight, from Roger's CSI project, Phase 1 (js/aerial.js, data/aerial.json from pipeline/build_aerial.py) -->
   <section class="page fly" id="new-idea" data-title="A new idea">
     <div class="body">
-      <p class="eyebrow">A new idea · <span class="wip">Work in progress</span></p>
-      <h2>What if you could fly across town?</h2>
-      <!-- two columns on a wide screen: the idea and Roger's concept picture | try it on your trip -->
-      <div class="flycols"><div class="flyleft">
-        <p class="lead">The L was built to bring people downtown. Getting <em>across</em> town often means riding into the Loop and back out. The idea: passenger drones flying short hops between a few hubs built on CTA stations the city already runs. It isn't real, and none of its numbers are measured.</p>
-        <figure class="flyfig"><img src="img/skybridge-terminal.jpg" alt="Concept: a glass hub beside an elevated L station, with passenger drones on its roof, one flying a lit path toward the next hub; a bus and bikes at street level, the downtown skyline at dusk." width="1600" height="800">
-          <figcaption>Concept: a hub on top of a CTA station. You arrive by L or bus, fly to the next hub, and carry on by CTA.</figcaption></figure>
+      <!-- 1. a full-screen picture that fades into black, the headline sitting on the fade -->
+      <figure class="flyhero">
+        <img src="img/skybridge-terminal.jpg" alt="Concept: a glass hub beside an elevated L station, with passenger drones on its roof, one flying a lit path toward the next hub; a bus and bikes at street level, the downtown skyline at dusk." width="1600" height="800">
+        <figcaption><p class="eyebrow">A new idea · <span class="wip">Concept</span></p>
+          <h2>What if you could fly across town?</h2></figcaption>
+      </figure>
+      <div class="flyintro">
+        <p class="herolead">A network of 10 drone hubs on CTA stations. Ride the L or a bus to a hub, take a short flight across town, and carry on by CTA, without riding into the Loop and back out.</p>
+        <p class="lead" id="fly-lead">The L was built to bring people downtown. Getting <em>across</em> town often means riding into the Loop and back out.</p>
         <details class="fine"><summary>How it would work</summary><ol class="flysteps">
-          <li><b>Hubs on stations you already use.</b> A hub sits on a big CTA station, over its parking lot. You arrive by train or bus, fly to another hub, and carry on by CTA.</li>
-          <li><b>Neighborhoods set the rules.</b> Every neighborhood under a route sets which blocks a flight may cross, quiet hours with no flights, and a daily budget of flights, visible to residents.</li>
-          <li><b>Full seats keep the fare down.</b> Pooled seats and one coordination rule (dispatch, hold or rebook) keep each aircraft full without long waits or broken connections.</li>
+          <li><b>Hubs on stations you already use.</b> Eight hubs sit on big CTA stations; two (Hyde Park and Portage Park) serve areas the L misses. You arrive by train or bus, fly, and carry on by CTA.</li>
+          <li><b>Across town, not downtown.</b> Routes link the ends of the city that the L only joins through the Loop. The one Loop hub, Clark/Lake, flies only to the two airports.</li>
+          <li><b>Neighborhoods set the rules.</b> Every neighborhood under a route sets which blocks a flight may cross, quiet hours, and a daily budget of flights, visible to residents.</li>
         </ol></details>
-        <details class="fine"><summary>Still open</summary><ul class="dashed">
-          <li><b>Speed and timetable.</b> How fast, how often, and how long boarding takes are still being designed.</li>
-          <li><b>Safety and noise.</b> There's no data yet, so this idea never counts in your verdict.</li>
-          <li><b>Who can afford it.</b> If a flight costs more than a rideshare, it serves the few. The goal is to price it under one.</li>
-          <li><b>Where the hubs go.</b> Candidates so far: Logan Square, Belmont and Roosevelt. This site's travel data is meant to help choose.</li>
-        </ul></details>
-      </div><div class="flyright">
-        <h3 class="disp mixhead">Try it on your trip</h3>
-        <div id="fly-try"></div>
-      </div></div>
-      <p class="small muted">From Roger Law's Complex Systems Innovation project, "Coordinating the Connection" (IIT Institute of Design, Fall 2026).</p>
+        <p class="flylinks"><button type="button" class="btn ghost" data-fly-data>See all the data: hubs, routes, timetable →</button>
+          <!-- Roger's CSI results site. To change where it goes, change this one href (it is also used at the bottom of the page). -->
+          <a class="btn ghost csilink" href="https://claude.ai/artifact/PVCTAt8QhF1b3bjwiMMCyF" target="_blank" rel="noopener">The full project: Coordinating the Connection ↗</a></p>
+        <p class="scrollcue">How much faster? Scroll ↓</p>
+      </div>
+      <!-- 2. the map you can play with, full width (js/aerial.js); the trip panel floats on the map's empty west side -->
+      <div class="flyplay">
+        <div class="flymap" id="fly-map"></div>
+        <div class="flypanel">
+          <h3 class="disp">How much faster?</h3>
+          <p class="flybtns"><button type="button" class="btn ghost" data-fly-trip="yours">Your trip</button><button type="button" class="btn ghost" data-fly-trip="long">Try a long trip across town</button></p>
+          <div id="fly-out" aria-live="polite"></div>
+          <p class="flykey"><span class="sw"></span>0 → 40+ min faster than the CTA <span class="hubkey"></span> hub</p>
+        </div>
+      </div>
+      <p class="small muted">From Roger Law's Complex Systems Innovation project, <a class="csilink" href="https://claude.ai/artifact/PVCTAt8QhF1b3bjwiMMCyF" target="_blank" rel="noopener">"Coordinating the Connection" ↗</a> (IIT Institute of Design, Fall 2026).</p>
     </div>
     <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">What we can't see →</button></div>
   </section>
@@ -298,6 +307,12 @@
 </main>
 
 <!-- The one story map. pages.js moves it into the .mapslot of the page on screen. -->
+<!-- "See all the data" for the New idea page (js/aerial.js fills it the first time it opens) -->
+<dialog id="fly-data" class="flydata" aria-label="The new idea: all the data">
+  <div class="fdhead"><h2>The new idea, all the data</h2><button type="button" class="btn ghost" data-fly-close>Close ✕</button></div>
+  <div id="fly-data-body"></div>
+</dialog>
+
 <div id="mapwrap" class="mapwrap" hidden><div class="fig" id="storymap"></div><p class="maplabel" id="maplabel"></p></div>
 
 <div id="extra" hidden>
@@ -385,6 +400,7 @@
 <script src="js/vendor/d3.min.js"></script>
 <script src="js/main.js"></script>
 <script src="js/beyond.js"></script>
+<script src="js/aerial.js"></script>
 <script src="js/picker.js"></script>
 <script src="js/pages.js"></script>
 <script src="js/intro.js"></script>

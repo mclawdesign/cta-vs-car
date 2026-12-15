@@ -752,16 +752,11 @@ h3.sub{margin-top:56px}
   .bright .mixhead{margin-top:0}
   .beyond .scrow{padding-top:8px;padding-bottom:8px}
   /* A new idea: the idea and picture | try it */
-  .flycols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 48px;align-items:start}
-  .flyright .mixhead{margin-top:0}
   /* About you and the cover: a little less air */
   .you .habits{margin-top:22px}
   .you .lead{margin-bottom:0}
   .cover h1{font-size:clamp(56px,min(11vw,15vh),184px)}
 }
-.flyfig{margin:14px 0 6px}
-.flyfig img{display:block;width:100%;height:auto;border-radius:12px}
-.flyfig figcaption{font-size:13px;color:var(--muted);margin-top:6px}
 /* 10b. Pages up to the Verdict must fit one laptop screen (Roger 2026-12-11); Other ways and A new idea may scroll */
 @media (min-width:1100px){
   .nav{margin-top:12px}
@@ -845,3 +840,66 @@ h3.sub{margin-top:56px}
   .safety .sgroup{margin-top:2px}
   .srow .say{margin-top:2px}
 }
+
+/* ---------- A new idea: the drone (js/aerial.js) ---------- */
+/* the verdict's teaser: one sharp line that sends you to the New idea page */
+.newway{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;align-items:baseline;margin:14px 0 0;padding:12px 16px;
+  border:1px solid var(--ink);border-radius:12px;text-decoration:none;background:linear-gradient(90deg,rgba(245,211,107,.12),transparent 70%)}
+.newway:hover{background:linear-gradient(90deg,rgba(245,211,107,.22),transparent 80%)}
+.newway .nwtag{grid-row:span 2;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f5d36b;border:1px dashed #f5d36b;padding:2px 8px;align-self:center}
+.newway b{font-size:clamp(22px,2.4vw,30px);line-height:1.1}
+.newway span:last-child{font-size:14px;color:var(--ink-2)}
+.newway.quiet{border-color:var(--faint)}
+/* the page scrolls: a full-screen picture, the idea, then the map you play with (Roger 2026-12-15) */
+.page.fly{padding-top:0}
+.fly .body{display:block}
+.flyhero{position:relative;margin:0 calc(50% - 50vw);width:100vw;height:calc(100dvh - 57px);min-height:480px}
+.flyhero img{display:block;width:100%;height:100%;object-fit:cover;object-position:12% 45%}   /* keep the CTA station on the left in view (Roger) */
+@media (max-width:700px){.flyhero img{object-position:30% 45%}}
+/* the picture fades into the black page from about halfway down, so the headline reads on it */
+/* a soft shade at the top for the headline, and a fade into the black page at the bottom */
+.flyhero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 24%,rgba(0,0,0,0) 72%,#000 100%);pointer-events:none}
+/* the headline on one line in the picture's top-left corner (the sky), so the hub and the station stay clear */
+.flyhero figcaption{position:absolute;left:0;right:0;top:clamp(18px,4vh,40px);z-index:1;width:min(1320px,92vw);margin:0 auto}
+.flyhero h2{font-size:clamp(30px,min(4.4vw,8vh),72px);line-height:1;margin:.1em 0 0;white-space:nowrap;color:#fff}
+@media (max-width:700px){.flyhero h2{white-space:normal;font-size:34px}}
+.flyintro .herolead{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:clamp(24px,2.4vw,34px);line-height:1.15;color:var(--ink);margin:0 0 14px}
+.flyintro{max-width:760px;margin:clamp(20px,4vh,40px) 0 0}
+.flyintro .lead{font-size:clamp(17px,1.4vw,20px);color:var(--ink)}
+.flylinks{display:flex;flex-wrap:wrap;gap:8px 28px}
+.scrollcue{margin:28px 0 0;font-size:14px;color:var(--muted)}
+/* the play map: full width; on a wide screen the trip panel floats on the map's empty west side */
+.flyplay{position:relative;margin:clamp(40px,8vh,90px) 0 20px}
+.flypanel h3{font-size:clamp(34px,3.6vw,52px);line-height:1;margin:0 0 6px}
+@media (min-width:900px){
+  .flypanel{position:absolute;left:0;top:0;width:min(440px,36%)}
+}
+.flymap{width:100%;height:calc(100dvh - 120px);min-height:520px;max-height:960px}
+.flymap svg{display:block;width:100%;height:100%}
+.flymap .area{cursor:pointer}
+.flymap .area:hover{stroke:#f5d36b;stroke-width:1.5}
+.flymap .hublab{font-size:11px;fill:var(--ink);paint-order:stroke;stroke:#000;stroke-width:3px}
+.flykey{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:6px 0 0}
+.flykey .sw{display:inline-block;width:80px;height:10px;background:linear-gradient(90deg,#1d1c1a,#f5d36b)}
+.flykey .hubkey{display:inline-block;width:8px;height:8px;border:1.5px solid var(--ink);transform:rotate(45deg);margin-left:12px}
+.flybtns{display:flex;flex-wrap:wrap;gap:4px 24px;margin:4px 0 0}
+#fly-out .big{margin:10px 0 4px}
+.mbar .track.stack{display:flex}
+.mbar .track.stack i{height:100%}
+.flylegs{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px}
+.flylegs li{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:4px 0 4px 12px;border-left:4px solid var(--c)}
+.flylegs li span{font-size:14px}
+.flylegs li small{grid-column:1/-1;font-size:12px;color:var(--muted)}
+/* "See all the data" */
+.flydata{width:min(1000px,94vw);max-height:88vh;padding:0 28px 28px;background:var(--surface);color:var(--ink);border:1px solid var(--faint);border-radius:14px}
+.flydata::backdrop{background:rgba(0,0,0,.75)}
+.flydata .fdhead{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0 10px;background:var(--surface);z-index:1}
+.flydata h2{margin:0;font-size:clamp(26px,3vw,38px)}
+.flydata .tiles{margin:10px 0 14px}
+.flydata h3{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:24px;margin:26px 0 8px}
+.flydata p,.flydata li{font-size:15px;color:var(--ink-2);max-width:78ch}
+.flydata .tscroll{overflow-x:auto}
+.flydata table{border-collapse:collapse;width:100%;font-size:13px}
+.flydata th,.flydata td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.flydata th{color:var(--muted);font-weight:600}
+.flydata .n{text-align:right;font-variant-numeric:tabular-nums}
