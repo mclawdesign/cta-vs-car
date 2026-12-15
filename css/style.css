@@ -325,7 +325,14 @@ table.cmp.sources td:first-child{color:var(--ink)}
 .say p{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:clamp(34px,min(4.4vw,7vh),76px);line-height:1;margin:0;color:var(--ink)}
 .both .body{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.6fr);gap:clamp(20px,3vw,48px);align-items:start}
 .both h2{font-size:clamp(40px,min(5vw,9vh),84px)}
-.ibnote{font-size:18px;color:var(--ink);max-width:40ch}
+.ibnote{font-size:16px;color:var(--ink-2);max-width:40ch}
+.vs{margin:4px 0 14px}
+.vslabel{font-size:15px;color:var(--ink-2);margin:10px 0 2px}
+.vsrow{display:flex;align-items:flex-end;gap:16px;margin:0}
+.vsrow em{font-style:normal;color:var(--muted);font-size:16px;padding-bottom:8px}
+.vsc{display:grid;line-height:1}
+.vsc small{font-size:13px;color:var(--muted);margin-bottom:2px}
+.vsc b{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:clamp(36px,min(3.6vw,6.5vh),58px);color:var(--c,var(--ink-2))}
 .more{font-size:14px;color:var(--ink-2);max-width:60ch}
 .more summary{cursor:pointer;color:var(--ink)}
 .more ul{padding-left:18px;margin:8px 0}.more li{margin-bottom:6px}
@@ -336,7 +343,8 @@ table.cmp.sources td:first-child{color:var(--ink)}
 .ibmap figcaption span{grid-column:1/-1;font-size:15px;color:var(--ink-2)}
 .ibmap figcaption b{font-family:var(--display);font-stretch:62%;font-weight:800;font-size:clamp(40px,min(4vw,7vh),64px);line-height:1}
 .ibmap[data-k=no_car] figcaption b{color:var(--cta)}.ibmap[data-k=car_commute] figcaption b{color:var(--car)}
-.ibmap figcaption small{font-size:13px;color:var(--muted)}
+.ibmap figcaption small{font-size:15px;color:var(--ink-2)}
+.ibmap figcaption small .us{font:inherit;font-weight:600;color:var(--ink)}
 .ibsvg{height:min(52vh,560px);min-height:260px}
 .ibsvg svg{display:block}
 .ibsvg path{cursor:pointer}.ibsvg path:hover{stroke:#fff;stroke-width:1.5}
