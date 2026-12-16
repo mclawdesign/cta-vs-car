@@ -832,7 +832,8 @@ function safetyCard() {
       <p>${esc(ANCHORS.nsc)}${along ? "" : " Route-by-route figures are on their way; for now each row is about where you start."}</p>`)}`;
 }
 
-// Trade-off. Layer 1: what each hour that driving saves costs you, against an hour of Chicago's minimum wage,
+// Trade-off. Layer 1: what each hour that driving saves costs you, against the US DOT value of travel time (VOT,
+// the same number the verdict uses; Chicago's minimum wage is shown beside it only for scale),
 // and against every other trip from your start. Then safety first, then time, money and reliability.
 function perHourTo(dest) {
   const W = week(tripFor(selArea, dest));
@@ -858,11 +859,11 @@ function tradeoffCard() {
   // every other destination from the same start, priced the same way: is this trip a good or bad deal for a car?
   const others = areas.filter((a) => a.name && a !== selArea).map(perHourTo).filter((v) => v != null && v > 0);
   const layer1 = perHour != null && dMoney > 0
-    ? `${perHour > ANCHORS.wage ? chip("hi", "More than a minimum-wage hour") : chip("lo", "Less than a minimum-wage hour")}
-      <p class="big tnum">${usd(perHour)} <small>is what each hour that driving saves you costs, on this trip (${usd2(dMoney)} more for ${mins(extra)} less, each way). An hour of work at Chicago's minimum wage pays ${d3.format("$.2f")(ANCHORS.wage)}.</small></p>
-      ${why(perHour > ANCHORS.wage ? `Keeping and parking the car cost a lot, and the time it saves is short, so each saved minute is expensive.` : `Driving saves a lot of time here compared with what it costs, which is the car's best case.`)}
+    ? `${perHour > VOT.usd ? chip("hi", "Costs more than your time is worth") : chip("lo", "Costs less than your time is worth")}
+      <p class="big tnum">${usd(perHour)} <small>is what each hour that driving saves you costs, on this trip (${usd2(dMoney)} more for ${mins(extra)} less, each way). The US DOT values an hour of travel time at ${usd2(VOT.usd)}; for scale, an hour at Chicago's minimum wage pays ${usd2(ANCHORS.wage)}.</small></p>
+      ${why(perHour > VOT.usd ? `Keeping and parking the car cost a lot, and the time it saves is short, so each saved minute is expensive.` : `Driving saves a lot of time here compared with what it costs, which is the car's best case.`)}
       ${strip({vals: others, mine: perHour, fmt: d3.format("$,.0f"), lo: "cheap time", hi: "expensive time", color: MODE.car.color})}
-      <p class="note">Each tick: the same price per hour saved, for every other neighborhood you could drive to from ${esc(selArea.name)}.</p>${fine("Sources", esc(ANCHORS.wageSource))}`
+      <p class="note">Each tick: the same price per hour saved, for every other neighborhood you could drive to from ${esc(selArea.name)}.</p>${fine("Sources", `${esc(VOT.source)}. ${esc(ANCHORS.wageSource)}.`)}`
     : extra > 0 ? `<p class="big">Driving is faster and costs no more for this trip.</p><p>With the car already paid for and cheap parking, the CTA's case here rests on safety and on not driving.</p>`
     : dMoney > 0 ? `<p class="big">The CTA is faster and cheaper for this trip.</p>` : `<p class="big">The CTA is faster; the money is close.</p>`;
   return `${head}${layer1}
@@ -871,10 +872,14 @@ function tradeoffCard() {
 }
 
 // verdictCard(): the prototype's "myth meter". Is "you need a car" true for THIS trip, for THIS reader?
-// Each of time, cost and safety votes for the car (+) or the CTA (−), with a strength from 0 to 1.
+// Each of time, cost and safety votes for the car (+) or the CTA (−).
 // The votes are averaged using the reader's "how much do you care" sliders (About you page) as weights.
-//   time:   how much shorter the drive is, as a share of the drive (capped at 1)
-//   cost:   how much cheaper the CTA is per trip, as a share of the car trip's cost
+//   time and cost are weighed in ONE unit, dollars (Roger, 2026-12-16). Before, time was "share of the drive"
+//   and cost "share of the car's cost": on almost every trip the first was about +0.7 and the second about −0.85,
+//   so they cancelled and 2 trips in 3 came out "it depends". Now:
+//     time = the minutes the car saves × the US DOT value of travel time (VOT, $ an hour)
+//     cost = the extra dollars the car costs per trip
+//   The two share the weight of both sliders, split by how many (care-weighted) dollars each side has.
 //   safety: THIS trip, from modeRisk(): each mode's percentile among Chicago (p, 0 to 1).
 //           The CTA counts as its worse of L and bus; within 0.15 of the car counts as "close" (no vote).
 //           The national NSC death ratio is shown as context only, not as the deciding input.
@@ -883,7 +888,10 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const level = (p) => p >= 0.67 ? "higher than most of Chicago" : p <= 0.33 ? "lower than most of Chicago" : "about typical for Chicago";
 const levelShort = (p) => p >= 0.67 ? "high" : p <= 0.33 ? "low" : "typical";
 // the verdict's cut-offs, named so the "How the verdict is scored" note and the code can't drift apart
-const VERDICT_CUT = 0.2, SAFETY_TIE = 0.15;
+const VERDICT_CUT = 0.1, SAFETY_TIE = 0.15;
+// VOT: what an hour of travel time is worth, the US DOT figure for personal trips by car (used in its grant
+// benefit-cost analyses). It's what lets the verdict set minutes against dollars.
+const VOT = {usd: 21.80, source: "US DOT value of travel time savings, personal travel by car: $21.80 per person-hour (2024 dollars), as listed in Caltrans' 2026 comparison of federal and state values (dot.ca.gov)"};
 function safetyVote() {
   const R = modeRisk(), cta = d3.max([R.l, R.bus].filter(Boolean), (r) => r.p), car = R.car ? R.car.p : null;
   if (cta == null || car == null) return {k: "safety", name: "Safety", dir: -1, s: 0, unknown: true, why: "not enough reports on this trip to compare, so safety is left out"};
@@ -905,21 +913,27 @@ function verdictCard() {
   const W = week();
   if (!W) return `<p class="big">Pick a start and a destination first.</p>`;
   const T = W.T, extra = T.transit - T.car, dMoney = W.perTrip - T.fare;
-  const votes = [
-    {k: "time", name: "Time", dir: extra > 0 ? 1 : -1, s: clamp01(Math.abs(extra) / T.car),
-      why: extra > 0 ? `driving is ${mins(extra)} faster each way` : `the CTA is ${mins(-extra)} faster`},
-    {k: "cost", name: "Cost", dir: dMoney > 0 ? -1 : 1, s: clamp01(Math.abs(dMoney) / Math.max(W.perTrip, T.fare)),
-      why: `${usd(W.perTrip)} a car trip vs ${d3.format("$.2f")(T.fare)} by CTA`},
-    safetyVote()
-  ];
-  // a vote we can't judge (no safety data here) is left out of the average, instead of counting as a tie
-  const counted = votes.filter((v) => !v.unknown);
   // care is 1-5 (Roger, 2026-12-11: 0-10 changed too little). The weight is care squared (1, 4, 9, 16, 25),
   // so "a lot" (5) counts 25 times as much as "a little" (1): moving a slider visibly moves the answer.
   const weight = (k) => habits.care[k] ** 2;
-  const wsum = d3.sum(counted, (v) => weight(v.k));
+  const usd2 = d3.format("$.2f");
+  // time and cost in dollars: tv = what the minutes the car saves are worth, dm = what the car costs extra
+  const tv = extra / 60 * VOT.usd, dm = dMoney;
+  const tw = weight("time") * Math.abs(tv), cw = weight("cost") * Math.abs(dm), pair = weight("time") + weight("cost");
+  // c: each vote's pull on the verdict, in "weight points". Time and cost split their two weights by dollars.
+  const votes = [
+    {k: "time", name: "Time", dir: tv > 0 ? 1 : -1, c: tw + cw ? pair * tw / (tw + cw) : 0,
+      why: extra > 0 ? `driving is ${mins(extra)} faster each way, worth ${usd2(tv)} at ${usd2(VOT.usd)} an hour` : `the CTA is ${mins(-extra)} faster`},
+    {k: "cost", name: "Cost", dir: dm > 0 ? -1 : 1, c: tw + cw ? pair * cw / (tw + cw) : 0,
+      why: `${usd2(W.perTrip)} a car trip vs ${usd2(T.fare)} by CTA: the ${dm > 0 ? "car" : "CTA"} costs ${usd2(Math.abs(dm))} more`},
+    safetyVote()
+  ];
+  votes[2].c = votes[2].unknown ? 0 : weight("safety") * votes[2].s;
+  votes.forEach((v) => { v.s = v.c; });   // closeCall() reads s > 0 as "wins on this"
+  // a vote we can't judge (no safety data here) is left out of the average, instead of counting as a tie
+  const wsum = pair + (votes[2].unknown ? 0 : weight("safety"));
   // score: −1 = the CTA wins on everything you care about, +1 = the car does
-  let score = wsum ? d3.sum(counted, (v) => weight(v.k) * v.dir * v.s) / wsum : 0;
+  let score = wsum ? d3.sum(votes, (v) => v.dir * v.c) / wsum : 0;
   // access gate: if the nearest CTA stop is over a 15-minute walk from either end, the CTA barely serves
   // this trip. Then the verdict may never say "skip the car", however cheap the fare is.
   const A = T.access, far = A ? [A.start.far && ["your start", A.start], A.dest.far && ["your destination", A.dest]].filter(Boolean) : [];
@@ -934,7 +948,7 @@ function verdictCard() {
   // (screen readers don't announce strike-through, so they get "don't need" in words instead)
   const claim = myth === "busted" ? `You <s aria-hidden="true">need</s><span class="sr">don't need</span> a car for this trip.` : myth === "holds up" ? "You need a car for this trip." : "You <em>might</em> need a car for this trip.";
   const row = (v) => `<div class="vrow"><span>${v.name}</span>
-      <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(v.s * (v.unknown ? 0 : weight(v.k) / 25) * 50).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
+      <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(wsum ? v.c / wsum * 50 : 0).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
       <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.</span></div>`;   // how much you care is on the sliders right beside these rows
   return `<div class="vtop"><div><p class="big claim">${claim}</p><p class="lead">${head}</p>
       ${myth === "depends" ? `<p><button type="button" class="btn ghost otherlink" data-go="next">Can't decide? Try a bike or a rideshare →</button></p>` : ""}
@@ -945,13 +959,13 @@ function verdictCard() {
       <div class="ends"><span>Busted</span><span>Depends</span><span>Holds up</span></div></div></div>
     ${keyNumbers(W)}
     ${fine("How the verdict is scored", `<ul>
-      <li><b>Each of time, cost and safety votes</b> for the car or the CTA, with a strength from 0 to 1.</li>
-      <li><b>Time:</b> the minutes the faster way saves, as a share of the car trip (${mins(Math.abs(extra))} of ${mins(T.car)} here).</li>
-      <li><b>Cost:</b> the money the cheaper way saves, as a share of the dearer trip.</li>
+      <li><b>Each of time, cost and safety votes</b> for the car or the CTA.</li>
+      <li><b>Time and cost are weighed in dollars.</b> The minutes the car saves are priced at ${usd2(VOT.usd)} an hour, the US DOT's value of travel time (here ${mins(Math.abs(extra))} is worth ${usd2(Math.abs(tv))}). That is set against what the car costs extra per trip (${usd2(Math.abs(dm))}). Time and cost share the weight of both their sliders, split by which side has more dollars once each is multiplied by how much you care.</li>
       <li><b>Safety:</b> how far apart your CTA ride (the worse of L and bus) and your drive sit among Chicago's trips. If they're within ${Math.round(SAFETY_TIE * 100)} places in 100 of each other, it's a tie and safety doesn't vote.</li>
-      <li><b>Your weights:</b> how much you care (1 to 5) is squared, so 5 counts 25 times as much as 1. Each bar below is its vote times that weight; the verdict is the weighted average. If there isn't enough data to judge safety, safety is left out rather than counted as a tie.</li>
+      <li><b>Your weights:</b> how much you care (1 to 5) is squared, so 5 counts 25 times as much as 1. Each bar below is its share of the verdict: the needle sits at the car's bars minus the CTA's. If there isn't enough data to judge safety, safety is left out rather than counted as a tie.</li>
       <li><b>Getting to the CTA:</b> trip times are measured from each neighborhood's centre, so the extra walk from the exact spots you picked to the nearest stop is added to the CTA time. If the nearest stop is more than ${Math.round(ACCESS_FAR / WALK_M_PER_MIN)} minutes' walk from either end, the verdict can't say "skip the car", because the CTA barely serves that trip.</li>
       <li><b>The answer:</b> below −${VERDICT_CUT} the CTA wins, above +${VERDICT_CUT} the car does, in between it depends.</li>
+      <li><b>Source for the value of time:</b> ${esc(VOT.source)}.</li>
       <li><b>For scale, nationally:</b> per mile travelled, car crash deaths are over 20× those on trains and 70× those on buses (NSC). The safety vote uses this trip's Chicago data instead.</li>
       <li><b>Why the national death rates don't vote:</b> they are US averages per passenger mile, not this trip. Counted in, they would make safety vote for the CTA on every trip in the city.</li></ul>`)}
     <div class="votes"><div class="vrow vhead"><span></span><span class="vaxis"><span>← CTA</span><span>Car →</span></span><span></span></div>${votes.map(row).join("")}</div>`;
