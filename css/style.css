@@ -905,3 +905,10 @@ h3.sub{margin-top:56px}
 .flydata th,.flydata td{text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
 .flydata th{color:var(--muted);font-weight:600}
 .flydata .n{text-align:right;font-variant-numeric:tabular-nums}
+
+/* "money or time": one slider, its two ends above it, the answer in words below (Roger, 2026-12-16) */
+.habits.care.tight .ends{padding:0;margin:4px 0 0;font-size:14px}
+.habits.tight label{display:block}
+.habits.tight label span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.habits.tight label b{display:block;text-align:center;font-size:36px;margin-top:6px}
+@media (min-width:1400px){.habits.tight label b{font-size:48px}.habits.care.tight .ends{font-size:16px}}

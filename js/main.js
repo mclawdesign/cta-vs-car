@@ -36,8 +36,19 @@ let exPick = null;   // explore opens on cost, not on a crime map
 // the user's own assumptions (controls in the first step); every verdict is recomputed from these
 // The reader is a newcomer without a car, so keeping one is always counted (buying it is not).
 // parkHours: a work or school day; Roger chose not to ask (2026-12-11), so it is stated on the Money page.
-// care: how much the reader cares about time, cost and safety, 0 to 10 (the "About you" sliders); weights the verdict.
-const habits = {trips: 10, parkHours: 8, care: {time: 3, cost: 3, safety: 3}};
+// tight: "which is tighter for you, money or time?", 1 to 5 (one slider on About you and on the Verdict page).
+// Roger, 2026-12-16: readers don't think in "dollars an hour", and "not caring about safety" isn't a real choice.
+// So there is one slider in plain words; it moves the value of time (TIGHT[].x times the US DOT figure, see VOT),
+// and safety always counts at a fixed weight.
+const habits = {trips: 10, parkHours: 8, tight: 3};
+const TIGHT = [null,
+  {x: 0.5,  say: "Every dollar counts"},
+  {x: 0.75, say: "Money is tighter"},
+  {x: 1,    say: "Both about the same"},
+  {x: 1.5,  say: "Time is tighter"},
+  {x: 2,    say: "Every minute counts"}];
+// timeValue(): what an hour of this reader's travel time is worth, in dollars (the verdict and trade-off card use it)
+const timeValue = () => VOT.usd * TIGHT[habits.tight].x;
 // Downtown all-day parking: nobody feeds a meter for 8 hours, they use a garage. Parksy (Nov 2026) puts
 // Loop garage daily maximums at about $15-$30, so a day's parking downtown is capped at that range.
 const GARAGE_DAY = {lo: 15, hi: 30, source: "Loop garage daily maximums $15–$30 (Parksy, Nov 2026, parksy.com/costs/us/il/the-loop)"};
@@ -859,9 +870,9 @@ function tradeoffCard() {
   // every other destination from the same start, priced the same way: is this trip a good or bad deal for a car?
   const others = areas.filter((a) => a.name && a !== selArea).map(perHourTo).filter((v) => v != null && v > 0);
   const layer1 = perHour != null && dMoney > 0
-    ? `${perHour > VOT.usd ? chip("hi", "Costs more than your time is worth") : chip("lo", "Costs less than your time is worth")}
-      <p class="big tnum">${usd(perHour)} <small>is what each hour that driving saves you costs, on this trip (${usd2(dMoney)} more for ${mins(extra)} less, each way). The US DOT values an hour of travel time at ${usd2(VOT.usd)}; for scale, an hour at Chicago's minimum wage pays ${usd2(ANCHORS.wage)}.</small></p>
-      ${why(perHour > VOT.usd ? `Keeping and parking the car cost a lot, and the time it saves is short, so each saved minute is expensive.` : `Driving saves a lot of time here compared with what it costs, which is the car's best case.`)}
+    ? `${perHour > timeValue() ? chip("hi", "Costs more than your time is worth") : chip("lo", "Costs less than your time is worth")}
+      <p class="big tnum">${usd(perHour)} <small>is what each hour that driving saves you costs, on this trip (${usd2(dMoney)} more for ${mins(extra)} less, each way). We count an hour of your time as ${usd2(timeValue())}: the US DOT's ${usd2(VOT.usd)}${TIGHT[habits.tight].x !== 1 ? ` × ${TIGHT[habits.tight].x}, because you said "${TIGHT[habits.tight].say.toLowerCase()}"` : ""}. For scale, an hour at Chicago's minimum wage pays ${usd2(ANCHORS.wage)}.</small></p>
+      ${why(perHour > timeValue() ? `Keeping and parking the car cost a lot, and the time it saves is short, so each saved minute is expensive.` : `Driving saves a lot of time here compared with what it costs, which is the car's best case.`)}
       ${strip({vals: others, mine: perHour, fmt: d3.format("$,.0f"), lo: "cheap time", hi: "expensive time", color: MODE.car.color})}
       <p class="note">Each tick: the same price per hour saved, for every other neighborhood you could drive to from ${esc(selArea.name)}.</p>${fine("Sources", `${esc(VOT.source)}. ${esc(ANCHORS.wageSource)}.`)}`
     : extra > 0 ? `<p class="big">Driving is faster and costs no more for this trip.</p><p>With the car already paid for and cheap parking, the CTA's case here rests on safety and on not driving.</p>`
@@ -879,7 +890,8 @@ function tradeoffCard() {
 //   so they cancelled and 2 trips in 3 came out "it depends". Now:
 //     time = the minutes the car saves × the US DOT value of travel time (VOT, $ an hour)
 //     cost = the extra dollars the car costs per trip
-//   The two share the weight of both sliders, split by how many (care-weighted) dollars each side has.
+//   The two share a weight of 2 (safety has 1), split by how many dollars each side has.
+//   The reader's "money or time" slider scales the value of time (TIGHT), so it moves the answer step by step.
 //   safety: THIS trip, from modeRisk(): each mode's percentile among Chicago (p, 0 to 1).
 //           The CTA counts as its worse of L and bus; within 0.15 of the car counts as "close" (no vote).
 //           The national NSC death ratio is shown as context only, not as the deciding input.
@@ -913,25 +925,22 @@ function verdictCard() {
   const W = week();
   if (!W) return `<p class="big">Pick a start and a destination first.</p>`;
   const T = W.T, extra = T.transit - T.car, dMoney = W.perTrip - T.fare;
-  // care is 1-5 (Roger, 2026-12-11: 0-10 changed too little). The weight is care squared (1, 4, 9, 16, 25),
-  // so "a lot" (5) counts 25 times as much as "a little" (1): moving a slider visibly moves the answer.
-  const weight = (k) => habits.care[k] ** 2;
-  const usd2 = d3.format("$.2f");
-  // time and cost in dollars: tv = what the minutes the car saves are worth, dm = what the car costs extra
-  const tv = extra / 60 * VOT.usd, dm = dMoney;
-  const tw = weight("time") * Math.abs(tv), cw = weight("cost") * Math.abs(dm), pair = weight("time") + weight("cost");
+  const usd2 = d3.format("$.2f"), vot = timeValue();
+  // time and cost in dollars: tv = what the minutes the car saves are worth to you, dm = what the car costs extra
+  const tv = extra / 60 * vot, dm = dMoney;
+  const tw = Math.abs(tv), cw = Math.abs(dm), pair = 2, SAFETY_W = 1;
   // c: each vote's pull on the verdict, in "weight points". Time and cost split their two weights by dollars.
   const votes = [
     {k: "time", name: "Time", dir: tv > 0 ? 1 : -1, c: tw + cw ? pair * tw / (tw + cw) : 0,
-      why: extra > 0 ? `driving is ${mins(extra)} faster each way, worth ${usd2(tv)} at ${usd2(VOT.usd)} an hour` : `the CTA is ${mins(-extra)} faster`},
+      why: extra > 0 ? `driving is ${mins(extra)} faster each way, worth ${usd2(tv)} at ${usd2(vot)} an hour` : `the CTA is ${mins(-extra)} faster`},
     {k: "cost", name: "Cost", dir: dm > 0 ? -1 : 1, c: tw + cw ? pair * cw / (tw + cw) : 0,
       why: `${usd2(W.perTrip)} a car trip vs ${usd2(T.fare)} by CTA: the ${dm > 0 ? "car" : "CTA"} costs ${usd2(Math.abs(dm))} more`},
     safetyVote()
   ];
-  votes[2].c = votes[2].unknown ? 0 : weight("safety") * votes[2].s;
+  votes[2].c = votes[2].unknown ? 0 : SAFETY_W * votes[2].s;
   votes.forEach((v) => { v.s = v.c; });   // closeCall() reads s > 0 as "wins on this"
   // a vote we can't judge (no safety data here) is left out of the average, instead of counting as a tie
-  const wsum = pair + (votes[2].unknown ? 0 : weight("safety"));
+  const wsum = pair + (votes[2].unknown ? 0 : SAFETY_W);
   // score: −1 = the CTA wins on everything you care about, +1 = the car does
   let score = wsum ? d3.sum(votes, (v) => v.dir * v.c) / wsum : 0;
   // access gate: if the nearest CTA stop is over a 15-minute walk from either end, the CTA barely serves
@@ -949,7 +958,7 @@ function verdictCard() {
   const claim = myth === "busted" ? `You <s aria-hidden="true">need</s><span class="sr">don't need</span> a car for this trip.` : myth === "holds up" ? "You need a car for this trip." : "You <em>might</em> need a car for this trip.";
   const row = (v) => `<div class="vrow"><span>${v.name}</span>
       <span class="vbar"><i style="${v.dir > 0 ? "left:50%" : `right:50%`};width:${(wsum ? v.c / wsum * 50 : 0).toFixed(1)}%;background:${v.dir > 0 ? MODE.car.color : MODE.l.color}"></i></span>
-      <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.</span></div>`;   // how much you care is on the sliders right beside these rows
+      <span class="small">${v.s === 0 ? "" : v.dir > 0 ? "Car: " : "CTA: "}${esc(v.why)}.</span></div>`;   // the "money or time" slider sits right beside these rows
   return `<div class="vtop"><div><p class="big claim">${claim}</p><p class="lead">${head}</p>
       ${myth === "depends" ? `<p><button type="button" class="btn ghost otherlink" data-go="next">Can't decide? Try a bike or a rideshare →</button></p>` : ""}
       <p class="note">${tripName()}, ${W.n} one-way trips a week.</p></div>
@@ -960,9 +969,9 @@ function verdictCard() {
     ${keyNumbers(W)}
     ${fine("How the verdict is scored", `<ul>
       <li><b>Each of time, cost and safety votes</b> for the car or the CTA.</li>
-      <li><b>Time and cost are weighed in dollars.</b> The minutes the car saves are priced at ${usd2(VOT.usd)} an hour, the US DOT's value of travel time (here ${mins(Math.abs(extra))} is worth ${usd2(Math.abs(tv))}). That is set against what the car costs extra per trip (${usd2(Math.abs(dm))}). Time and cost share the weight of both their sliders, split by which side has more dollars once each is multiplied by how much you care.</li>
+      <li><b>Time and cost are weighed in dollars.</b> The minutes the car saves are priced at the US DOT's value of travel time, ${usd2(VOT.usd)} an hour. Your "money or time" answer scales that: × 0.5, 0.75, 1, 1.5 or 2 from "every dollar counts" to "every minute counts", so here an hour is ${usd2(vot)} and ${mins(Math.abs(extra))} is worth ${usd2(Math.abs(tv))}. That is set against what the car costs extra per trip (${usd2(Math.abs(dm))}). Together time and cost count twice as much as safety, split by which side has more dollars.</li>
       <li><b>Safety:</b> how far apart your CTA ride (the worse of L and bus) and your drive sit among Chicago's trips. If they're within ${Math.round(SAFETY_TIE * 100)} places in 100 of each other, it's a tie and safety doesn't vote.</li>
-      <li><b>Your weights:</b> how much you care (1 to 5) is squared, so 5 counts 25 times as much as 1. Each bar below is its share of the verdict: the needle sits at the car's bars minus the CTA's. If there isn't enough data to judge safety, safety is left out rather than counted as a tie.</li>
+      <li><b>Safety always counts</b>, a third of the verdict, because not caring about safety isn't a real choice. If there isn't enough data to judge safety, it is left out rather than counted as a tie. Each bar below is its share of the verdict: the needle sits at the car's bars minus the CTA's.</li>
       <li><b>Getting to the CTA:</b> trip times are measured from each neighborhood's centre, so the extra walk from the exact spots you picked to the nearest stop is added to the CTA time. If the nearest stop is more than ${Math.round(ACCESS_FAR / WALK_M_PER_MIN)} minutes' walk from either end, the verdict can't say "skip the car", because the CTA barely serves that trip.</li>
       <li><b>The answer:</b> below −${VERDICT_CUT} the CTA wins, above +${VERDICT_CUT} the car does, in between it depends.</li>
       <li><b>Source for the value of time:</b> ${esc(VOT.source)}.</li>
@@ -1202,7 +1211,7 @@ const storyEl = document.getElementById("storymap"), exEl = document.getElementB
 
 // storyAPI: what js/beyond.js (the Other ways page) reads from this file. Getters, so it always sees the current trip.
 window.storyAPI = {week, modeRisk, odGet, metres, mins, levelShort, pctRank, fine, esc, fmt, tripName, MODE,
-  get habits() { return habits; }, get meta() { return meta; }, get startPt() { return startPt; }, get destPt() { return destPt; },
+  get habits() { return habits; }, get TIGHT() { return TIGHT; }, get meta() { return meta; }, get startPt() { return startPt; }, get destPt() { return destPt; },
   get selArea() { return selArea; }, get destArea() { return destArea; }, get lastMyth() { return lastMyth; },
   // for js/aerial.js (the "A new idea" map)
   get areas() { return areas; }, get areaGeo() { return areaGeo; }, get lineGeo() { return lineGeo; }, get od() { return od; }, LINE_COLOR};
@@ -1255,22 +1264,21 @@ Promise.all([...["stations.json", "areas.json", "meta.json", "areas_geo.json", "
   const habit = (id, key, read) => document.getElementById(id).addEventListener("input", (e) => {
     const v = read(e.target);
     if (key) habits[key] = v;
-    const out = document.getElementById(id + "-v"); if (out) out.textContent = v;
+    const out = document.getElementById(id + "-v"); if (out) out.textContent = key === "tight" ? TIGHT[v].say : v;
     render();
   });
   habit("h-trips", "trips", (el) => Math.max(1, Math.min(28, Math.round(+el.value) || 1)));
-  // how much you care about time / cost / safety: 0-10 sliders that weight the verdict
-  // the same three sliders sit on the About you page (c-) and the Verdict page (v-): moving either one
-  // updates habits.care, moves its twin to the same value, and redraws
-  ["time", "cost", "safety"].forEach((k) => ["c-", "v-"].forEach((pre) => {
-    const twin = (pre === "c-" ? "v-" : "c-") + k;
-    habit(pre + k, null, (el) => {
-      habits.care[k] = +el.value;
-      document.getElementById(twin).value = el.value;
-      document.getElementById(twin + "-v").textContent = el.value;
-      return +el.value;
+  // "money or time": one 1-5 slider, on the About you page (c-) and the Verdict page (v-); moving either one
+  // updates habits.tight, moves its twin to the same value, and redraws. The words, not the number, are shown.
+  ["c-", "v-"].forEach((pre) => {
+    const twin = (pre === "c-" ? "v-" : "c-") + "tight";
+    habit(pre + "tight", "tight", (el) => {
+      const v = Math.max(1, Math.min(5, Math.round(+el.value) || 3));
+      document.getElementById(twin).value = v;
+      [pre + "tight-v", twin + "-v"].forEach((id) => { document.getElementById(id).textContent = TIGHT[v].say; });
+      return v;
     });
-  }));
+  });
 
   // address boxes: Enter or the Find button searches; the tap switch chooses what the next map tap sets
   [["addr-from", "start"], ["addr-to", "dest"]].forEach(([id, which]) => {

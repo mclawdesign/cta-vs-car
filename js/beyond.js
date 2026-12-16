@@ -1,7 +1,7 @@
 // beyond.js: the "Other ways" page, after the verdict. The story compares the CTA with buying a car;
 // here the same trip gets three more ways (Roger, 2026-12-11):
 //   1. a SCOREBOARD: each way scores 0-100 on time, cost and safety, RELATIVE to the best and worst way in this
-//      comparison, and an overall score weighted by the reader's "how much do you care" sliders (Roger, 2026-12-11:
+//      comparison, and an overall score weighted by the reader's "money or time" slider (Roger, 2026-12-16; before: 3 "care" sliders, 2026-12-11:
 //      not a time scale, because not everyone cares about time; and not stars).
 //   2. MIX YOUR WEEK: split your trips a week between the ways, and compare the month's cost and time with a car.
 // Ways and data:
@@ -67,7 +67,7 @@ function lanes() {
 /* ---------- 1. the scoreboard ---------- */
 // Each way gets a score from 0 to 100 on time, cost and safety. The scores are RELATIVE to this trip:
 // the best of the real ways scores 100, the worst 0, the rest in between (lower minutes, dollars or risk = better).
-// The overall score is the weighted average, using the reader's "how much do you care" sliders.
+// The overall score is the weighted average, weighted by the reader's "money or time" slider (time × x, cost ÷ x, safety 1).
 // The flight is scored against the same range (clamped to 0-100) but never sets it, because its numbers are placeholders.
 const METRICS = [
   {k: "time", name: "Time", val: (r) => r.total, show: (r) => mins(r.total), why: (r) => r.segs.filter((s) => s.m > 0).map((s) => `${s.l} ${mins(s.m)}`).join(" · ")},
@@ -75,7 +75,9 @@ const METRICS = [
   {k: "safety", name: "Safety", val: (r) => r.p, show: (r) => r.p == null ? "–" : `${levelShort(r.p)} for Chicago`, why: (r) => r.safe}
 ];
 function scoreRows(L) {
-  const real = L.rows.filter((r) => !r.missing && !r.spec), care = S.habits.care;
+  const real = L.rows.filter((r) => !r.missing && !r.spec);
+  // weights from the "money or time" slider, the same one the verdict uses: time × x, cost ÷ x, safety always 1
+  const x = S.TIGHT[S.habits.tight].x, care = {time: x, cost: 1 / x, safety: 1};
   METRICS.forEach((m) => {
     const v = real.map(m.val).filter((x) => x != null), lo = d3.min(v), hi = d3.max(v);
     L.rows.forEach((r) => {
@@ -85,15 +87,15 @@ function scoreRows(L) {
     });
   });
   L.rows.forEach((r) => {
-    const got = METRICS.filter((m) => r.sc[m.k] != null), w = d3.sum(got, (m) => care[m.k] ** 2);   // squared, like the verdict (1-5 slider: 1, 4, 9, 16, 25)
+    const got = METRICS.filter((m) => r.sc[m.k] != null), w = d3.sum(got, (m) => care[m.k]);
     // the flight gets no overall: with no safety data it would win just by skipping a test
-    r.overall = r.missing || r.spec || !w ? null : d3.sum(got, (m) => care[m.k] ** 2 * r.sc[m.k]) / w;
+    r.overall = r.missing || r.spec || !w ? null : d3.sum(got, (m) => care[m.k] * r.sc[m.k]) / w;
   });
   // real ways by overall score, then the flight, then anything without data
   return [...real.sort((a, b) => b.overall - a.overall), ...L.rows.filter((r) => r.spec && !r.missing), ...L.rows.filter((r) => r.missing)];
 }
 function drawScores(L) {
-  const el = document.getElementById("bey-score"), rows = scoreRows(L), care = S.habits.care;
+  const el = document.getElementById("bey-score"), rows = scoreRows(L), x = S.TIGHT[S.habits.tight].x, wt = {time: x, cost: 1 / x, safety: 1};
   const best = rows[0];
   const bar = (v, color, spec) => `<span class="sbar${spec ? " spec" : ""}"><i style="width:${v == null ? 0 : v.toFixed(0)}%;${spec ? "" : `background:${color}`}"></i></span>`;
   const num = (v) => v == null ? "–" : Math.round(v);
@@ -101,7 +103,7 @@ function drawScores(L) {
     <p class="lead">For what you care about, <b style="color:${MODE[best.mode].color}">${esc(best.name)}</b> scores highest on this trip.</p>
     <div class="scoreboard" role="table" aria-label="Scores out of 100 for each way of making this trip">
       <div class="scrow schead" role="row"><span role="columnheader"></span><span role="columnheader">Overall</span>
-        ${METRICS.map((m) => `<span role="columnheader">${m.name}<small>you care ${care[m.k]}/5</small></span>`).join("")}</div>
+        ${METRICS.map((m) => `<span role="columnheader">${m.name}<small>${m.k === "safety" ? "always counts" : `counts ×${d3.format(".2~f")(wt[m.k])}`}</small></span>`).join("")}</div>
       ${rows.map((r) => r.missing ? `<div class="scrow" role="row"><span class="sname" role="cell" style="color:${MODE[r.mode].color}">${esc(r.name)}</span><span class="leg" role="cell">${esc(r.missing)}</span></div>` : `
       <div class="scrow${r.spec ? " specrow" : ""}" role="row">
         <span class="sname" role="cell" style="color:${MODE[r.mode].color}">${esc(r.name)}${r.spec ? `<small class="wip">Work in progress</small>` : ""}</span>
@@ -110,7 +112,7 @@ function drawScores(L) {
           <span class="sval">${esc(m.show(r))}</span><span class="leg">${esc(m.why(r) || "")}</span></span>`).join("")}
       </div>`).join("")}
     </div>
-    <p class="note">Scores out of 100 compare these ways on this trip only: the best scores 100 and the worst 0 on each. Change how much you care on the About you page and the overall score and order change.</p>`;
+    <p class="note">Scores out of 100 compare these ways on this trip only: the best scores 100 and the worst 0 on each. Move "money or time" on the About you page and the overall score and order change.</p>`;
 }
 
 /* ---------- 2. mix your week ---------- */
@@ -191,7 +193,7 @@ function renderBeyond() {
     ${Rd && ride.meta && ride.meta.formula ? `<li><b>Rideshare</b>: priced with Lyft's published Chicago rate card ($1.77 + $0.81 a mile + $0.29 a minute + $2.65 service fee + $0.65 City fee, lyft.com/pricing/CHI, checked 11 Dec 2026), on the car's route and rush-hour driving time. Surge pricing, tips, airport surcharges and waiting for a pickup aren't included, so real trips often cost more. Safety uses the car's crash rate: same roads.</li>` : ""}
     ${Rd && !(ride.meta && ride.meta.formula) ? `<li><b>Rideshare</b>: the average real trip between these two neighborhoods on weekday mornings (${esc((ride.meta && ride.meta.window) || "")}), City of Chicago data. The City rounds fares to $2.50 and tips to $1. Waiting for a pickup isn't recorded.${Rd.Rd.est ? " Few trips go between these two areas, so this one is estimated from the city-wide price per mile." : ""} Safety uses the car's crash rate: same roads.</li>` : ""}
 
-    <li><b>Scores</b>: for each of time, cost and safety, the best of CTA, car, bike and rideshare on this trip scores 100 and the worst scores 0; the rest sit in between. The overall score weights the three by how much you care about each (About you page), squared like the verdict, so a 5 counts 25 times as much as a 1. A score only compares these ways on this trip; it isn't a grade for the city.</li>
+    <li><b>Scores</b>: for each of time, cost and safety, the best of CTA, car, bike and rideshare on this trip scores 100 and the worst scores 0; the rest sit in between. The overall score weights time by your "money or time" answer (× 0.5 to × 2), cost by the opposite (÷ 0.5 to ÷ 2), and safety always at 1. A score only compares these ways on this trip; it isn't a grade for the city.</li>
     <li><b>Mix your week</b>: CTA fares stop at the 7-day pass; Divvy uses single rides or an Annual membership, whichever is cheaper; the car's month includes owning it, so it costs the same however few trips you drive.</li></ul>`);
 }
 

@@ -173,11 +173,10 @@
         <label class="num"><span>One-way trips between these two places in a week<small>Going and coming back counts as 2. Five days there and back = 10.</small></span>
           <input type="number" id="h-trips" min="1" max="28" step="1" value="10" inputmode="numeric"></label>
       </fieldset>
-      <fieldset class="habits care"><legend>How much do you care about…</legend>
-        <label><span>Time</span><input type="range" id="c-time" min="1" max="5" value="3"><b id="c-time-v">3</b></label>
-        <label><span>Cost</span><input type="range" id="c-cost" min="1" max="5" value="3"><b id="c-cost-v">3</b></label>
-        <label><span>Safety</span><input type="range" id="c-safety" min="1" max="5" value="3"><b id="c-safety-v">3</b></label>
-        <p class="ends"><span>not at all</span><span>a lot</span></p>
+      <fieldset class="habits care tight"><legend>Which is tighter for you right now, money or time?</legend>
+        <p class="ends" aria-hidden="true"><span>← money is tighter</span><span>time is tighter →</span></p>
+        <label><span>Money or time</span><input type="range" id="c-tight" min="1" max="5" value="3" aria-describedby="c-tight-v"><b id="c-tight-v">Both about the same</b></label>
+        <p class="note">Safety always counts: nobody doesn't care about getting there safely.</p>
       </fieldset>
     </div>
     <div class="nav"><button class="btn ghost" data-go="prev">Back</button><button class="btn" data-go="next">Safety →</button></div>
@@ -216,13 +215,11 @@
       <div class="card" id="card-verdict"></div>
       <!-- "A new way?": a teaser for the New idea page, on every trip (js/aerial.js) -->
       <div id="verdict-newway"></div>
-      <!-- the same "how much do you care" sliders as the About you page, kept in sync: move one and the
+      <!-- the same "money or time" slider as the About you page, kept in sync: move one and the
            verdict above slides to its new answer (d3.transition in updateVerdict, main.js) -->
-      <fieldset class="habits care vcare"><legend>Try it: how much do you care about…</legend>
-        <label><span>Time</span><input type="range" id="v-time" min="1" max="5" value="3"><b id="v-time-v">3</b></label>
-        <label><span>Cost</span><input type="range" id="v-cost" min="1" max="5" value="3"><b id="v-cost-v">3</b></label>
-        <label><span>Safety</span><input type="range" id="v-safety" min="1" max="5" value="3"><b id="v-safety-v">3</b></label>
-        <p class="ends"><span>not at all</span><span>a lot</span></p>
+      <fieldset class="habits care tight vcare"><legend>Try it: which is tighter for you, money or time?</legend>
+        <p class="ends" aria-hidden="true"><span>← money is tighter</span><span>time is tighter →</span></p>
+        <label><span>Money or time</span><input type="range" id="v-tight" min="1" max="5" value="3" aria-describedby="v-tight-v"><b id="v-tight-v">Both about the same</b></label>
         <p class="vout" id="vcare-out" aria-live="polite"></p>
       </fieldset>
       <details class="more"><summary>The numbers behind it: what each hour driving saves costs you</summary><div class="card" id="card-tradeoff"></div></details>
@@ -361,7 +358,7 @@
     <tr><td>Buying the car isn't counted at all (no purchase price, no loan payments): only keeping and running it</td><td>Car</td></tr>
   </tbody></table>
   <h2>Did we rig the verdict?</h2>
-  <p>Most of the assumptions above lean toward the CTA, so we tested the verdict on 1,001 neighborhood-to-neighborhood trips. With every "how much do you care" slider in the middle, it said skip the car for 22% of trips, it depends for 65%, and a car makes sense for 13%. Turn "time" up to the top and the car wins most trips. The answer moves with the data and with you; it isn't written in advance. (Tested 11 Dec 2026.)</p>
+  <p>Most of the assumptions above lean toward the CTA, so we tested the verdict on all 5,851 neighborhood-to-neighborhood trips. With "money or time" in the middle, it said skip the car for 47% of trips, it depends for 33%, and a car makes sense for 19%. At "every minute counts" the car makes sense for 57%; at "every dollar counts", for 3%. The answer moves with the data and with you; it isn't written in advance. (Tested 16 Dec 2026.)</p>
   <h2>Sources, and how old each one is</h2>
   <div class="tablewrap"><table class="cmp sources"><thead><tr><th>Data</th><th>Covers</th><th>Used on</th><th></th></tr></thead><tbody>
     <tr><td>Chicago Police crimes, CTA locations only</td><td>Dec 2023 – Nov 2026</td><td>Safety</td><td><a href="https://data.cityofchicago.org/d/ijzp-q8t2">link</a></td></tr>
