@@ -832,7 +832,8 @@ function safetyCard() {
       <p>${esc(ANCHORS.nsc)}${along ? "" : " Route-by-route figures are on their way; for now each row is about where you start."}</p>`)}`;
 }
 
-// Trade-off. Layer 1: what each hour that driving saves costs you, against an hour of Chicago's minimum wage,
+// Trade-off. Layer 1: what each hour that driving saves costs you, against the US DOT value of travel time (VOT,
+// the same number the verdict uses; Chicago's minimum wage is shown beside it only for scale),
 // and against every other trip from your start. Then safety first, then time, money and reliability.
 function perHourTo(dest) {
   const W = week(tripFor(selArea, dest));
@@ -858,11 +859,11 @@ function tradeoffCard() {
   // every other destination from the same start, priced the same way: is this trip a good or bad deal for a car?
   const others = areas.filter((a) => a.name && a !== selArea).map(perHourTo).filter((v) => v != null && v > 0);
   const layer1 = perHour != null && dMoney > 0
-    ? `${perHour > ANCHORS.wage ? chip("hi", "More than a minimum-wage hour") : chip("lo", "Less than a minimum-wage hour")}
-      <p class="big tnum">${usd(perHour)} <small>is what each hour that driving saves you costs, on this trip (${usd2(dMoney)} more for ${mins(extra)} less, each way). An hour of work at Chicago's minimum wage pays ${d3.format("$.2f")(ANCHORS.wage)}.</small></p>
-      ${why(perHour > ANCHORS.wage ? `Keeping and parking the car cost a lot, and the time it saves is short, so each saved minute is expensive.` : `Driving saves a lot of time here compared with what it costs, which is the car's best case.`)}
+    ? `${perHour > VOT.usd ? chip("hi", "Costs more than your time is worth") : chip("lo", "Costs less than your time is worth")}
+      <p class="big tnum">${usd(perHour)} <small>is what each hour that driving saves you costs, on this trip (${usd2(dMoney)} more for ${mins(extra)} less, each way). The US DOT values an hour of travel time at ${usd2(VOT.usd)}; for scale, an hour at Chicago's minimum wage pays ${usd2(ANCHORS.wage)}.</small></p>
+      ${why(perHour > VOT.usd ? `Keeping and parking the car cost a lot, and the time it saves is short, so each saved minute is expensive.` : `Driving saves a lot of time here compared with what it costs, which is the car's best case.`)}
       ${strip({vals: others, mine: perHour, fmt: d3.format("$,.0f"), lo: "cheap time", hi: "expensive time", color: MODE.car.color})}
-      <p class="note">Each tick: the same price per hour saved, for every other neighborhood you could drive to from ${esc(selArea.name)}.</p>${fine("Sources", esc(ANCHORS.wageSource))}`
+      <p class="note">Each tick: the same price per hour saved, for every other neighborhood you could drive to from ${esc(selArea.name)}.</p>${fine("Sources", `${esc(VOT.source)}. ${esc(ANCHORS.wageSource)}.`)}`
     : extra > 0 ? `<p class="big">Driving is faster and costs no more for this trip.</p><p>With the car already paid for and cheap parking, the CTA's case here rests on safety and on not driving.</p>`
     : dMoney > 0 ? `<p class="big">The CTA is faster and cheaper for this trip.</p>` : `<p class="big">The CTA is faster; the money is close.</p>`;
   return `${head}${layer1}
